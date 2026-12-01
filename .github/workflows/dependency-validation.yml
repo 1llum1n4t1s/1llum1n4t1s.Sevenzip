@@ -26,7 +26,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup .NET
-        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           # SDK は publish.yml と同じ版に完全固定する。浮動 (11.0.x) だと新しい SDK の公開時に
           # 暗黙参照の Microsoft.NET.ILLink.Tasks の版が変わり、packages.lock.json と食い違って
