@@ -4,6 +4,8 @@ Git のバージョン記録・コミット差分と既存の変更履歴をも�
 
 ## 未リリース
 
+## [1.0.96] — 2026-12-02
+
 - `ArchiveWriter.Update(Stream, Stream, renameMap, ...)` で、`renameMap` の範囲外・負のキーを黙って無視せず `ArgumentOutOfRangeException` で拒否するようにしました（XML ドキュメントの記述どおりの挙動）。
 
 ## [1.0.95] — 2026-11-18
