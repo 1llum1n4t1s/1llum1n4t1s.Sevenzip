@@ -21,7 +21,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 namespace Cube.FileSystem.SevenZip.Tests;
@@ -39,146 +41,170 @@ namespace Cube.FileSystem.SevenZip.Tests;
 /// - 要望 5: ZipArchiveEntity
 /// </summary>
 ///
+/// <remarks>
+/// CompressionOption.Validate の判断そのものは CompressionOptionTest が、Stream 版の入口の
+/// 配線は WriterRegressionTest が検証する。ここでは、パス版の Save / Update が Validate を
+/// 通ること (入口ごとに 1 つ) だけを確かめる。
+/// </remarks>
+///
 /* ------------------------------------------------------------------------- */
 [TestFixture]
 internal class ArchiveV2ApiTest : FileFixture
 {
-    [Test]
-    public void UnsupportedVolumeOptionsThrow()
-    {
-        var tarDest = Get(nameof(UnsupportedVolumeOptionsThrow), "out.tar");
-        using var tarWriter = new ArchiveWriter(Format.Tar,
-            new CompressionOption { VolumeSize = 1024 });
-        using var updateWriter = new ArchiveWriter(Format.Zip,
-            new CompressionOption { VolumeSize = 1024 });
+    #region Unsupported options
 
-        Assert.That(() => tarWriter.Save(tarDest), Throws.TypeOf<NotSupportedException>());
-        Assert.That(() => updateWriter.Update("source.zip", "destination.zip"),
-            Throws.TypeOf<NotSupportedException>());
+    /// <summary>Tar 形式の Save に VolumeSize を指定すると、NotSupportedException で拒否される。</summary>
+    [Test]
+    public void Save_ATarWithAVolumeSize_IsNotSupported()
+    {
+        var dest = Get(nameof(Save_ATarWithAVolumeSize_IsNotSupported), "out.tar");
+        using var writer = new ArchiveWriter(Format.Tar, new CompressionOption { VolumeSize = 1024 });
+
+        Assert.That(() => writer.Save(dest), Throws.TypeOf<NotSupportedException>()
+            .With.Message.EqualTo("VolumeSize is not supported when saving Format.Tar archives."));
     }
 
+    /// <summary>パスの Update に VolumeSize を指定すると、NotSupportedException で拒否される。</summary>
     [Test]
-    public void Reader_NonZipCodePageThrows()
+    public void Update_ByPathWithAVolumeSize_IsNotSupported()
+    {
+        using var writer = new ArchiveWriter(Format.Zip, new CompressionOption { VolumeSize = 1024 });
+
+        Assert.That(() => writer.Update("source.zip", "destination.zip"),
+            Throws.TypeOf<NotSupportedException>()
+                .With.Message.EqualTo("VolumeSize is not supported by Update."));
+    }
+
+    /// <summary>Tar 形式のパスの Update は、NotSupportedException で拒否される。</summary>
+    [Test]
+    public void Update_ByPathOfATar_IsNotSupported()
+    {
+        using var writer = new ArchiveWriter(Format.Tar);
+
+        Assert.That(() => writer.Update("source.tar", "destination.tar"),
+            Throws.TypeOf<NotSupportedException>()
+                .With.Message.EqualTo("Update is not supported for TAR format."));
+    }
+
+    /// <summary>パスの Save は、Validate で不正なオプションを拒否する。</summary>
+    [Test]
+    public void Save_ByPathWithInvalidOptions_IsRejected()
+    {
+        var dest = Get(nameof(Save_ByPathWithInvalidOptions_IsRejected), "out.7z");
+        using var writer = new ArchiveWriter(Format.SevenZip, new CompressionOption { ThreadCount = -1 });
+
+        Assert.That(() => writer.Save(dest), Throws.TypeOf<ArgumentOutOfRangeException>()
+            .With.Message.EqualTo(NegativeThreadCountMessage));
+    }
+
+    /// <summary>パスの Update は、Validate で不正なオプションを拒否する。</summary>
+    [Test]
+    public void Update_ByPathWithInvalidOptions_IsRejected()
+    {
+        using var writer = new ArchiveWriter(Format.Zip, new CompressionOption { ThreadCount = -1 });
+
+        Assert.That(() => writer.Update("source.zip", "destination.zip"),
+            Throws.TypeOf<ArgumentOutOfRangeException>().With.Message.EqualTo(NegativeThreadCountMessage));
+    }
+
+    /// <summary>同じストリームを source と dest に渡す Update は、dest がシークできないと拒否される。</summary>
+    [Test]
+    public void Update_OfTheSameNonSeekableStream_IsRejected()
+    {
+        using var stream = new NonSeekableStream();
+        using var writer = new ArchiveWriter(Format.Zip);
+
+        Assert.That(() => writer.Update(stream, stream), Throws.TypeOf<InvalidOperationException>()
+            .With.Message.EqualTo("The destination stream must be seekable for in-place update " +
+                "(source and dest reference the same stream)."));
+    }
+
+    #endregion
+
+    #region Reader
+
+    /// <summary>Zip 以外で CodePage を指定すると、ArgumentException で拒否される。</summary>
+    [Test]
+    public void Reader_NonZipCodePage_IsRejected()
     {
         var src = GetSource("SampleEmpty.7z");
 
-        Assert.That(() => new ArchiveReader(src,
-                new ArchiveOption { CodePage = CodePage.Japanese }),
-            Throws.TypeOf<ArgumentException>());
+        Assert.That(() => new ArchiveReader(src, new ArchiveOption { CodePage = CodePage.Japanese }),
+            Throws.TypeOf<ArgumentException>().With.Message.EqualTo(new ArgumentException(
+                "ArchiveOption.Encoding/CodePage is only supported for Format.Zip, not SevenZip.",
+                "options").Message));
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// RenameMap_BasicRename
-    ///
-    /// <summary>
-    /// Update(Stream, Stream, renameMap) で保持エントリのパスだけを差し替え、
-    /// 他のエントリは変更されないこと。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    #endregion
+
+    #region RenameMap
+
+    /// <summary>renameMap で指定したエントリのパスだけが差し替わる。</summary>
     [Test]
     public void RenameMap_BasicRename()
     {
-        // まず Sample.txt だけを含む ZIP をメモリ上に構築する
-        var srcTxt = GetSource("Sample.txt");
-        using var original = new MemoryStream();
-        using (var w = new ArchiveWriter(Format.Zip))
-        {
-            w.Add(srcTxt, "a.txt");
-            w.Save(original);
-        }
-
-        // 元 ZIP のエントリ数・index を取得
-        original.Position = 0;
-        int index;
-        using (var r = new ArchiveReader(new MemoryStream(original.ToArray())))
-        {
-            Assert.That(r.Items.Count, Is.EqualTo(1));
-            Assert.That(r.Items[0].FullName, Is.EqualTo("a.txt"));
-            index = r.Items[0].Index;
-        }
-
-        // rename: index 0 を "renamed/new.txt" に変更
+        var original = ZipOf("a.txt");
+        var index = IndexOf(original, "a.txt");
         using var updated = new MemoryStream();
-        using (var w = new ArchiveWriter(Format.Zip))
+
+        using (var writer = new ArchiveWriter(Format.Zip))
         {
-            original.Position = 0;
-            w.Update(original, updated,
+            writer.Update(new MemoryStream(original), updated,
                 renameMap: new Dictionary<int, string> { { index, "renamed/new.txt" } });
         }
 
-        // 更新後のエントリ名を確認
-        updated.Position = 0;
-        using var r2 = new ArchiveReader(updated);
-        Assert.That(r2.Items.Count, Is.EqualTo(1));
-        var full = r2.Items[0].FullName.Replace('/', '\\');
-        Assert.That(full, Is.EqualTo("renamed\\new.txt"));
+        Assert.That(NamesOf(updated), Is.EqualTo(new[] { "renamed\\new.txt" }));
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// RenameMap_NullValueDeletes
-    ///
-    /// <summary>
-    /// renameMap で値を null/空文字にしたエントリは削除扱い。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    /// <summary>renameMap で値を null にしたエントリは、削除される。</summary>
     [Test]
     public void RenameMap_NullValueDeletes()
     {
-        var srcTxt = GetSource("Sample.txt");
-        using var original = new MemoryStream();
-        using (var w = new ArchiveWriter(Format.Zip))
-        {
-            w.Add(srcTxt, "keep.txt");
-            using var m1 = new MemoryStream(Encoding.UTF8.GetBytes("delete me"));
-            w.Add(m1, "delete.txt");
-            w.Save(original);
-        }
-
-        int deleteIndex;
-        original.Position = 0;
-        using (var r = new ArchiveReader(new MemoryStream(original.ToArray())))
-        {
-            deleteIndex = r.Items.First(e => e.FullName == "delete.txt").Index;
-        }
-
+        var original = ZipOf("keep.txt", "delete.txt");
+        var index = IndexOf(original, "delete.txt");
         using var updated = new MemoryStream();
-        using (var w = new ArchiveWriter(Format.Zip))
+
+        using (var writer = new ArchiveWriter(Format.Zip))
         {
-            original.Position = 0;
-            w.Update(original, updated,
-                renameMap: new Dictionary<int, string> { { deleteIndex, null } });
+            writer.Update(new MemoryStream(original), updated,
+                renameMap: new Dictionary<int, string> { { index, null } });
         }
 
-        updated.Position = 0;
-        using var r2 = new ArchiveReader(updated);
-        Assert.That(r2.Items.Count, Is.EqualTo(1));
-        Assert.That(r2.Items[0].FullName, Is.EqualTo("keep.txt"));
+        Assert.That(NamesOf(updated), Is.EqualTo(new[] { "keep.txt" }));
     }
 
+    /// <summary>renameMap の値が安全なパス要素を持たないと、ArgumentException で拒否される。</summary>
     [Test]
-    public void RenameMap_ParentOnlyValueThrowsWithoutDeleting()
+    public void RenameMap_ParentOnlyValue_IsRejected()
     {
-        using var original = new MemoryStream();
-        using (var w = new ArchiveWriter(Format.Zip))
-        {
-            w.Add(GetSource("Sample.txt"), "keep.txt");
-            w.Save(original);
-        }
-
+        var original = ZipOf("keep.txt");
         using var updated = new MemoryStream();
         using var writer = new ArchiveWriter(Format.Zip);
-        original.Position = 0;
-        Assert.That(() => writer.Update(original, updated,
+
+        Assert.That(() => writer.Update(new MemoryStream(original), updated,
             renameMap: new Dictionary<int, string> { { 0, "../.." } }),
-            Throws.TypeOf<ArgumentException>());
+            Throws.TypeOf<ArgumentException>().With.Message.EqualTo(new ArgumentException(
+                "The renamed archive path must contain at least one safe path segment.",
+                "renameMap").Message));
     }
 
+    /// <summary>安全でない rename 値で拒否されたとき、出力には何も書かれない。</summary>
     [Test]
-    public void Update_HeaderEncryptedWrongPasswordUsesReaderErrorContract()
+    public void RenameMap_ParentOnlyValue_WritesNothing()
+    {
+        var original = ZipOf("keep.txt");
+        using var updated = new MemoryStream();
+        using var writer = new ArchiveWriter(Format.Zip);
+
+        Assert.Catch<ArgumentException>(() => writer.Update(new MemoryStream(original), updated,
+            renameMap: new Dictionary<int, string> { { 0, "../.." } }));
+
+        Assert.That(updated.Length, Is.EqualTo(0));
+    }
+
+    /// <summary>ヘッダー暗号化の書庫を誤ったパスワードで更新すると、Reader と同じ SevenZipException になる。</summary>
+    [Test]
+    public void Update_HeaderEncryptedWithAWrongPassword_ThrowsSevenZipException()
     {
         using var source = File.OpenRead(GetSource("PasswordHeader.7z"));
         using var destination = new MemoryStream();
@@ -188,696 +214,721 @@ internal class ArchiveV2ApiTest : FileFixture
             Throws.TypeOf<SevenZipException>());
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// AsyncPasswordQuery_ReturnsPassword
-    ///
+    /// <summary>パスの Update は、sourcePassword でヘッダー暗号化の書庫を開く。</summary>
+    [Test]
+    public void Update_ByPathWithTheSourcePassword_OpensTheHeaderEncryptedSource()
+    {
+        var dest = Get(nameof(Update_ByPathWithTheSourcePassword_OpensTheHeaderEncryptedSource), "out.7z");
+        using (var writer = new ArchiveWriter(Format.SevenZip))
+        {
+            writer.Update(GetSource("PasswordHeader.7z"), dest, "password", null);
+        }
+
+        using var reader = new ArchiveReader(dest, "password");
+        Assert.That(reader.Items.Select(e => e.FullName),
+            Is.EqualTo(new[] { "Password", @"Password\Second.txt", @"Password\First.txt" }));
+    }
+
+    #endregion
+
+    #region AsyncPasswordQuery
+
     /// <summary>
-    /// AsyncPasswordQuery がハンドラから返した文字列を QueryMessage.Value にセットすること。
-    /// ハンドラが空文字を返した場合は Cancel=true にすること。
+    /// ハンドラが返した文字列が Value になり、Cancel は false のままである。
     /// </summary>
-    ///
     /// <remarks>
     /// NUnit はテスト実行スレッドに SafeSynchronizationContext を設定する。これはスレッドプールへ
     /// 委譲する実装でブロックしても継続が進むため、AsyncPasswordQuery のデッドロックガードに対して
     /// AllowBlockingOnCapturedContext=true で明示的にオプトアウトする（ガード自体の検証は
     /// AsyncPasswordQuery_ThrowsOnCapturedContext で行う）。
     /// </remarks>
-    ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void AsyncPasswordQuery_ReturnsPassword()
     {
-        var q = new AsyncPasswordQuery(async _ => { await Task.Yield(); return "secret"; })
+        var query = new AsyncPasswordQuery(async _ => { await Task.Yield(); return "secret"; })
         {
             AllowBlockingOnCapturedContext = true,
         };
-        var msg = new QueryMessage<string, string>("test");
-        q.Request(msg);
-        Assert.That(msg.Value, Is.EqualTo("secret"));
-        Assert.That(msg.Cancel, Is.False);
+        var message = new QueryMessage<string, string>("test");
+
+        query.Request(message);
+
+        Assert.That((message.Value, message.Cancel), Is.EqualTo(("secret", false)));
     }
 
+    /// <summary>ハンドラが空文字を返すと、Cancel が true になり Value は null になる。</summary>
     [Test]
     public void AsyncPasswordQuery_EmptyStringCancels()
     {
-        var q = new AsyncPasswordQuery(async _ => { await Task.Yield(); return string.Empty; })
+        var query = new AsyncPasswordQuery(async _ => { await Task.Yield(); return string.Empty; })
         {
             AllowBlockingOnCapturedContext = true,
         };
-        var msg = new QueryMessage<string, string>("test");
-        q.Request(msg);
-        Assert.That(msg.Cancel, Is.True);
-        Assert.That(msg.Value, Is.Null);
+        var message = new QueryMessage<string, string>("test");
+
+        query.Request(message);
+
+        Assert.That((message.Value, message.Cancel), Is.EqualTo(((string)null, true)));
     }
 
+    /// <summary>取り消し済みのトークンを渡すと、ハンドラを待たずに Cancel が true になる。</summary>
     [Test]
     public void AsyncPasswordQuery_CancellationTokenCancels()
     {
         using var cts = new CancellationTokenSource();
         cts.Cancel();
-        var q = new AsyncPasswordQuery(
+        var query = new AsyncPasswordQuery(
             async ct => { await Task.Delay(5000, ct); return "unreached"; },
             cts.Token)
         {
             AllowBlockingOnCapturedContext = true,
         };
-        var msg = new QueryMessage<string, string>("test");
-        q.Request(msg);
-        Assert.That(msg.Cancel, Is.True);
+        var message = new QueryMessage<string, string>("test");
+
+        query.Request(message);
+
+        Assert.That((message.Value, message.Cancel), Is.EqualTo(((string)null, true)));
     }
 
+    /// <summary>ハンドラの例外は、そのまま呼び出し元へ伝わる。</summary>
     [Test]
     public void AsyncPasswordQuery_HandlerExceptionPropagates()
     {
-        var q = new AsyncPasswordQuery(_ =>
+        var query = new AsyncPasswordQuery(_ =>
             Task.FromException<string>(new InvalidOperationException("handler failed")))
         {
             AllowBlockingOnCapturedContext = true,
         };
-        var msg = new QueryMessage<string, string>("test");
+        var message = new QueryMessage<string, string>("test");
 
-        Assert.That(() => q.Request(msg),
+        Assert.That(() => query.Request(message),
             Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo("handler failed"));
     }
 
+    /// <summary>ハンドラが制御文字を含む文字列を返すと、ArgumentException で拒否される。</summary>
     [Test]
     public void AsyncPasswordQuery_ControlCharacterThrows()
     {
-        var q = new AsyncPasswordQuery(_ => Task.FromResult("secret\nvalue"))
+        var query = new AsyncPasswordQuery(_ => Task.FromResult("secret\nvalue"))
         {
             AllowBlockingOnCapturedContext = true,
         };
-        var msg = new QueryMessage<string, string>("test");
+        var message = new QueryMessage<string, string>("test");
 
-        Assert.That(() => q.Request(msg), Throws.TypeOf<ArgumentException>());
+        Assert.That(() => query.Request(message), Throws.TypeOf<ArgumentException>()
+            .With.Message.EqualTo(new ArgumentException(
+                "The password handler returned a value containing control characters.",
+                "message").Message));
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// AsyncPasswordQuery_ThrowsOnCapturedContext
-    ///
     /// <summary>
     /// 同期コンテキストが捕捉されている状態では、既定でデッドロックガードが働いて
-    /// InvalidOperationException を投げること（型名の denylist ではなく、捕捉の有無で判定する）。
+    /// InvalidOperationException を投げる（型名の denylist ではなく、捕捉の有無で判定する）。
     /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void AsyncPasswordQuery_ThrowsOnCapturedContext()
     {
         // 旧実装は型名に Dispatcher / WindowsForms / AspNet を含むかで判定していたため、
         // Avalonia / Blazor / Unity / 独自実装のような名前のコンテキストをすり抜けていた。
-        var q = new AsyncPasswordQuery(_ => Task.FromResult("secret"));
-        var msg = new QueryMessage<string, string>("test");
+        var query = new AsyncPasswordQuery(_ => Task.FromResult("secret"));
+        var message = new QueryMessage<string, string>("test");
 
         // NUnit 自身のコンテキスト (SafeSynchronizationContext) が捕捉されているため発火する
-        Assert.That(SynchronizationContext.Current, Is.Not.Null);
-        Assert.That(() => q.Request(msg), Throws.TypeOf<InvalidOperationException>());
+        Assume.That(SynchronizationContext.Current, Is.Not.Null);
+        Assert.That(() => query.Request(message), Throws.TypeOf<InvalidOperationException>()
+            .With.Message.StartsWith("AsyncPasswordQuery.Request must not be called while a " +
+                "synchronization context is captured (detected: " +
+                SynchronizationContext.Current.GetType().FullName + ")."));
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// ArchiveEntity_IsUnicodeText_SimpleAscii
-    ///
-    /// <summary>
-    /// 通常の ASCII エントリ名を持つ ZIP は IsUnicodeText=true となる。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    #endregion
+
+    #region ArchiveEntity / ZipArchiveEntity
+
+    /// <summary>ASCII のエントリ名だけを持つ ZIP は、すべてのエントリが IsUnicodeText になる。</summary>
     [Test]
     public void ArchiveEntity_IsUnicodeText_SimpleAscii()
     {
-        var src = GetSource("Sample.zip");
-        using var r = new ArchiveReader(src);
-        foreach (var e in r.Items)
-        {
-            Assert.That(e.IsUnicodeText, Is.True,
-                $"Expected IsUnicodeText=true for ASCII entry: {e.FullName}");
-            Assert.That(e.RawName, Is.Not.Null);
-        }
+        using var reader = new ArchiveReader(GetSource("Sample.zip"));
+
+        Assert.That(reader.Items.Select(e => e.IsUnicodeText), Is.All.True);
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// ZipArchiveEntity_CastAndProperties
-    ///
-    /// <summary>
-    /// Format.Zip で開いた ArchiveReader の Items は ZipArchiveEntity インスタンス。
-    /// Method / PackedSize プロパティが取得できる。
-    /// 7z.dll 非対応フィールドは null。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    /// <summary>ASCII のエントリ名を持つ ZIP の RawName は、パス区切りを含めて名前そのものになる。</summary>
     [Test]
-    public void ZipArchiveEntity_CastAndProperties()
+    public void ArchiveEntity_RawName_SimpleAscii()
     {
-        var src = GetSource("Sample.zip");
-        using var r = new ArchiveReader(src);
+        using var reader = new ArchiveReader(GetSource("Sample.zip"));
 
-        Assert.That(r.Format, Is.EqualTo(Format.Zip));
-        var file = r.Items.First(e => !e.IsDirectory);
-        Assert.That(file, Is.InstanceOf<ZipArchiveEntity>(),
-            "Format.Zip では Items は ZipArchiveEntity を返す");
+        Assert.That(reader.Items.Select(e => e.RawName),
+            Is.EqualTo(new[] { "Sample", @"Sample\Bar.txt", @"Sample\Bas.txt", @"Sample\Foo.txt" }));
+    }
 
-        var zip = (ZipArchiveEntity)file;
-        Assert.That(zip.Method, Is.Not.Null.And.Not.Empty,
-            "Method (圧縮方式) は取得できる");
-        Assert.That(zip.PackedSize, Is.GreaterThanOrEqualTo(0),
-            "PackedSize は非負値");
+    /// <summary>Format.Zip で開いた ArchiveReader の Items は、ZipArchiveEntity である。</summary>
+    [Test]
+    public void ZipArchiveEntity_ItemsAreZipEntities()
+    {
+        using var reader = new ArchiveReader(GetSource("Sample.zip"));
 
-        // 7z.dll 非対応フィールドは null (Obsolete 警告は明示的に抑制してアクセス)
+        Assert.That(reader.Items.Select(e => e.GetType()),
+            Is.All.EqualTo(typeof(ZipArchiveEntity)));
+    }
+
+    /// <summary>ZipArchiveEntity.Method は、圧縮方式の名前になる。</summary>
+    [Test]
+    public void ZipArchiveEntity_Method()
+    {
+        var entity = FirstZipFile();
+
+        Assert.That(entity.Method, Is.EqualTo("Deflate"));
+    }
+
+    /// <summary>ZipArchiveEntity.PackedSize は、Sample.zip の最初のファイル (Bar.txt, 7816 bytes) の圧縮後のサイズになる。</summary>
+    [Test]
+    public void ZipArchiveEntity_PackedSize()
+    {
+        var entity = FirstZipFile();
+
+        Assert.That(entity.PackedSize, Is.EqualTo(2589L));
+    }
+
+    /// <summary>7z.dll が対応しない Obsolete のフィールドは、すべて null になる。</summary>
+    [Test]
+    public void ZipArchiveEntity_UnsupportedFieldsAreNull()
+    {
+        var entity = FirstZipFile();
+
 #pragma warning disable CS0618
-        Assert.That(zip.GeneralPurposeBitFlag, Is.Null);
-        Assert.That(zip.ExtraField, Is.Null);
-        Assert.That(zip.MadeByVersion, Is.Null);
-        Assert.That(zip.VersionNeeded, Is.Null);
+        Assert.That(new object[]
+        {
+            entity.GeneralPurposeBitFlag, entity.ExtraField, entity.MadeByVersion, entity.VersionNeeded,
+        }, Is.All.Null);
 #pragma warning restore CS0618
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// ZipArchiveEntity_NotCreatedForNonZip
-    ///
-    /// <summary>
-    /// Format.SevenZip では通常の ArchiveEntity が返り、ZipArchiveEntity ではない。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    /// <summary>7z 書庫の Items は、基底の ArchiveEntity だけである。</summary>
     [Test]
     public void ZipArchiveEntity_NotCreatedForNonZip()
     {
-        // 7z で圧縮して確認する
-        var srcTxt = GetSource("Sample.txt");
         var dest = Get(nameof(ZipArchiveEntity_NotCreatedForNonZip), "out.7z");
-
-        using (var w = new ArchiveWriter(Format.SevenZip))
+        using (var writer = new ArchiveWriter(Format.SevenZip))
         {
-            w.Add(srcTxt);
-            w.Save(dest);
+            writer.Add(GetSource("Sample.txt"));
+            writer.Save(dest);
         }
 
-        using var r = new ArchiveReader(dest);
-        Assert.That(r.Format, Is.EqualTo(Format.SevenZip));
-        foreach (var e in r.Items)
-        {
-            Assert.That(e, Is.Not.InstanceOf<ZipArchiveEntity>(),
-                "非 ZIP フォーマットでは ZipArchiveEntity を返さない");
-        }
+        using var reader = new ArchiveReader(dest);
+        Assert.That(reader.Items.Select(e => e.GetType()), Is.EqualTo(new[] { typeof(ArchiveEntity) }));
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// VolumeSize_SevenZip_SplitsIntoParts
-    ///
-    /// <summary>
-    /// VolumeSize を小さい値に設定して 7z 保存すると、dest.001/.002... が生成される。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    #endregion
+
+    #region VolumeSize
+
+    /// <summary>VolumeSize ごとに、dest.001 から連番の 4 つのボリュームへ分割される。</summary>
     [TestCase(false)]
     [TestCase(true)]
-    public void VolumeSize_SevenZip_SplitsIntoParts(bool flushToDisk)
+    public void VolumeSize_SevenZip_SplitsIntoNumberedParts(bool flushToDisk)
     {
-        // 十分に大きいデータを作って分割されるようにする (1MB のランダム風データ × 3 エントリ)
-        var testName = $"{nameof(VolumeSize_SevenZip_SplitsIntoParts)}_{flushToDisk}";
-        var workDir = Get(testName, "src");
-        Io.CreateDirectory(workDir);
-        var rnd = new System.Random(42);
-        for (var i = 0; i < 3; i++)
-        {
-            var buf = new byte[1024 * 1024];
-            rnd.NextBytes(buf);
-            File.WriteAllBytes(Io.Combine(workDir, $"chunk{i}.bin"), buf);
-        }
+        var dest = SaveInVolumes(nameof(VolumeSize_SevenZip_SplitsIntoNumberedParts), flushToDisk, ChunkSize);
 
-        var dest = Get(testName, "out.7z");
+        Assert.That(VolumesOf(dest), Is.EqualTo(
+            new[] { $"{dest}.001", $"{dest}.002", $"{dest}.003", $"{dest}.004" }));
+    }
 
-        // VolumeSize = 512KB で分割
-        var opt = new CompressionOption
-        {
-            CompressionLevel = CompressionLevel.Fast,
-            VolumeSize       = 512 * 1024,
-            FlushToDisk      = flushToDisk,
-        };
-        using (var w = new ArchiveWriter(Format.SevenZip, opt))
-        {
-            w.Add(workDir, "src");
-            w.Save(dest);
-        }
+    /// <summary>最後を除くすべてのボリュームは、ちょうど VolumeSize のサイズになる。</summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public void VolumeSize_SevenZip_FillsEveryPartButTheLast(bool flushToDisk)
+    {
+        var dest = SaveInVolumes(nameof(VolumeSize_SevenZip_FillsEveryPartButTheLast), flushToDisk, ChunkSize);
 
-        // dest.001 が生成されていること (少なくとも 1 つ以上のボリューム)
-        var part1 = $"{dest}.001";
-        Assert.That(File.Exists(part1), Is.True,
-            $"第一ボリューム {part1} が生成されていない");
+        Assert.That(VolumesOf(dest).SkipLast(1).Select(e => new FileInfo(e).Length),
+            Is.EqualTo(new long[] { ChunkSize, ChunkSize, ChunkSize }));
+    }
 
-        // 総ボリューム数 >= 2 (3MB / 512KB = 最低 6 volume 相当)
-        var parts = new List<string>();
-        for (var i = 1; i <= 20; i++)
+    /// <summary>全ボリュームを結合して展開すると、元のファイルと同じ内容に復元される。</summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public void VolumeSize_SevenZip_JoinedPartsRestoreTheOriginals(bool flushToDisk)
+    {
+        var name = $"{nameof(VolumeSize_SevenZip_JoinedPartsRestoreTheOriginals)}_{flushToDisk}";
+        var dest = SaveInVolumes(name, flushToDisk, ChunkSize);
+        var joined = Get(name, "joined.7z");
+        using (var output = File.Create(joined))
         {
-            var p = $"{dest}.{i:D3}";
-            if (!File.Exists(p)) break;
-            parts.Add(p);
-        }
-        Assert.That(parts.Count, Is.GreaterThanOrEqualTo(2),
-            $"VolumeSize=512KB で 3MB データを圧縮したら 2 ボリューム以上生成されるはず (実際: {parts.Count})");
-
-        // 各ボリュームが VolumeSize 以下であること (最後のボリュームを除く)
-        for (var i = 0; i < parts.Count - 1; i++)
-        {
-            var size = new FileInfo(parts[i]).Length;
-            Assert.That(size, Is.LessThanOrEqualTo(512 * 1024),
-                $"ボリューム {parts[i]} が VolumeSize を超過: {size}");
-        }
-
-        // ラウンドトリップ検証: 全ボリュームを結合 → 再展開して元の内容と一致することを確認
-        var joined = Get(testName, "joined.7z");
-        using (var outStream = File.Create(joined))
-        {
-            foreach (var p in parts)
+            foreach (var part in VolumesOf(dest))
             {
-                using var inStream = File.OpenRead(p);
-                inStream.CopyTo(outStream);
+                using var input = File.OpenRead(part);
+                input.CopyTo(output);
             }
         }
 
-        var extractDir = Get(testName, "extracted");
-        using (var r = new ArchiveReader(joined))
-        {
-            r.Save(extractDir);
-        }
+        var extracted = Get(name, "extracted");
+        using (var reader = new ArchiveReader(joined)) reader.Save(extracted);
 
-        // 元の 3 ファイルが全て同じバイト列で復元されていること
-        for (var i = 0; i < 3; i++)
-        {
-            var original  = Io.Combine(workDir, $"chunk{i}.bin");
-            var restored  = Io.Combine(extractDir, "src", $"chunk{i}.bin");
-            Assert.That(File.Exists(restored), Is.True,
-                $"再展開後に {restored} が見つからない");
-            Assert.That(new FileInfo(restored).Length, Is.EqualTo(new FileInfo(original).Length),
-                $"{restored} のサイズが元と異なる");
-            // バイト一致検証 (1MB × 3 = 軽量なので SHA でなく直接比較)
-            var originalBytes = File.ReadAllBytes(original);
-            var restoredBytes = File.ReadAllBytes(restored);
-            Assert.That(restoredBytes, Is.EqualTo(originalBytes),
-                $"{restored} の内容が元と異なる");
-        }
+        Assert.That(HashesOf(Io.Combine(extracted, "src")), Is.EqualTo(HashesOf(Get(name, "src"))));
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// VolumeSize_Zero_NoSplit
-    ///
     /// <summary>
-    /// VolumeSize = 0 (デフォルト) の場合は従来通り単一ファイル出力。
+    /// 分割の保存後、新しい分割数を超える正規名の旧ボリュームだけが削除され、
+    /// 類似名のファイルとディレクトリは残る。
     /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    [Test]
+    public void VolumeSize_SevenZip_DeletesOnlyTheStaleVolumes()
+    {
+        var name = nameof(VolumeSize_SevenZip_DeletesOnlyTheStaleVolumes);
+        var dest = Get(name, "dest", "out.7z");
+        Io.CreateDirectory(Io.GetDirectoryName(dest));
+        File.WriteAllText($"{dest}.005", "stale");
+        File.WriteAllText($"{dest}.0005", "similar");
+        File.WriteAllText($"{dest}.005x", "similar");
+        Directory.CreateDirectory($"{dest}.006");
+
+        SaveInVolumes(name, false, ChunkSize * 2);
+
+        Assert.That(Directory.GetFileSystemEntries(Io.GetDirectoryName(dest))
+                .Select(Path.GetFileName).OrderBy(e => e, StringComparer.Ordinal),
+            Is.EqualTo(new[] { "out.7z.0005", "out.7z.001", "out.7z.002", "out.7z.005x", "out.7z.006" }));
+    }
+
+    /// <summary>VolumeSize が 0 (既定) なら、分割されず dest だけが生成される。</summary>
     [Test]
     public void VolumeSize_Zero_NoSplit()
     {
-        var srcTxt = GetSource("Sample.txt");
         var dest = Get(nameof(VolumeSize_Zero_NoSplit), "out.7z");
 
-        using (var w = new ArchiveWriter(Format.SevenZip))
+        using (var writer = new ArchiveWriter(Format.SevenZip))
         {
-            w.Add(srcTxt);
-            w.Save(dest);
+            writer.Add(GetSource("Sample.txt"));
+            writer.Save(dest);
         }
 
-        Assert.That(File.Exists(dest), Is.True, "単一ファイルが生成される");
-        Assert.That(File.Exists($"{dest}.001"), Is.False, "分割ファイルは生成されない");
+        Assert.That(FilesOf(Io.GetDirectoryName(dest)), Is.EqualTo(new[] { dest }));
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// FlushToDisk_PathBasedSave_Completes
-    ///
-    /// <summary>
-    /// FlushToDisk=true を指定した path ベース Save が正常完了し、
-    /// 生成されたアーカイブが読み取れることを確認する。
-    /// (fsync 実行時の副作用で壊れない回帰テスト)
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    #endregion
+
+    #region FlushToDisk / AtomicSave
+
+    /// <summary>FlushToDisk を指定したパスの Save は、読み取れるアーカイブを作る。</summary>
     [Test]
     public void FlushToDisk_PathBasedSave_Completes()
     {
-        var srcTxt = GetSource("Sample.txt");
         var dest = Get(nameof(FlushToDisk_PathBasedSave_Completes), "out.zip");
 
-        var opt = new CompressionOption { FlushToDisk = true };
-        using (var w = new ArchiveWriter(Format.Zip, opt))
+        using (var writer = new ArchiveWriter(Format.Zip, new CompressionOption { FlushToDisk = true }))
         {
-            w.Add(srcTxt);
-            w.Save(dest);
+            writer.Add(GetSource("Sample.txt"));
+            writer.Save(dest);
         }
 
-        Assert.That(File.Exists(dest), Is.True);
-        using var r = new ArchiveReader(dest);
-        Assert.That(r.Items.Count, Is.GreaterThan(0), "FlushToDisk 後のアーカイブが読める");
+        Assert.That(NamesOf(dest), Is.EqualTo(new[] { "Sample.txt" }));
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// AtomicSave_NewFile_Completes
-    ///
-    /// <summary>
-    /// AtomicSave=true で新規ファイルを保存した場合、tmp → dest のリネームが
-    /// 正しく行われ、dest が有効なアーカイブになる。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    /// <summary>AtomicSave で新規ファイルを保存すると、dest のほかに tmp・bak が残らない。</summary>
     [Test]
-    public void AtomicSave_NewFile_Completes()
+    public void AtomicSave_NewFile_LeavesOnlyTheDestination()
     {
-        var srcTxt = GetSource("Sample.txt");
-        var destDir = Get(nameof(AtomicSave_NewFile_Completes));
-        Io.CreateDirectory(destDir);
-        var dest = Path.Combine(destDir, "out.zip");
+        var (dir, dest) = SaveAtomicallyAsNew(nameof(AtomicSave_NewFile_LeavesOnlyTheDestination));
 
-        var opt = new CompressionOption
+        Assert.That(FilesOf(dir), Is.EqualTo(new[] { dest }));
+    }
+
+    /// <summary>AtomicSave で新規ファイルを保存すると、dest が有効なアーカイブになる。</summary>
+    [Test]
+    public void AtomicSave_NewFile_StoresTheEntry()
+    {
+        var (_, dest) = SaveAtomicallyAsNew(nameof(AtomicSave_NewFile_StoresTheEntry));
+
+        Assert.That(NamesOf(dest), Is.EqualTo(new[] { "Sample.txt" }));
+    }
+
+    /// <summary>AtomicSave + KeepBackupOnUpdate の上書きで、LastBackupPath は dest と同じフォルダーの GUID.bak になる。</summary>
+    [Test]
+    public void AtomicSave_OverwriteKeepingBackup_BackupPathHasTheGeneratedShape()
+    {
+        var result = OverwriteAtomically(nameof(AtomicSave_OverwriteKeepingBackup_BackupPathHasTheGeneratedShape),
+            KeepBackupOption());
+
+        Assert.That(result.Backup, Does.Match(BackupPattern(result.Dir)));
+    }
+
+    /// <summary>退避された .bak は、上書き前の dest とバイト列が一致する。</summary>
+    [Test]
+    public void AtomicSave_OverwriteKeepingBackup_BackupHoldsTheOriginalBytes()
+    {
+        var result = OverwriteAtomically(nameof(AtomicSave_OverwriteKeepingBackup_BackupHoldsTheOriginalBytes),
+            KeepBackupOption());
+
+        Assert.That(File.ReadAllBytes(result.Backup), Is.EqualTo(result.Original));
+    }
+
+    /// <summary>上書き後の dest は、新しい内容になる。</summary>
+    [Test]
+    public void AtomicSave_OverwriteKeepingBackup_DestinationHoldsTheNewEntry()
+    {
+        var result = OverwriteAtomically(nameof(AtomicSave_OverwriteKeepingBackup_DestinationHoldsTheNewEntry),
+            KeepBackupOption());
+
+        Assert.That(NamesOf(result.Dest), Is.EqualTo(new[] { "Sample.tar" }));
+    }
+
+    /// <summary>上書き後のフォルダーには、dest と .bak のほかに tmp が残らない。</summary>
+    [Test]
+    public void AtomicSave_OverwriteKeepingBackup_LeavesOnlyTheDestinationAndTheBackup()
+    {
+        var result = OverwriteAtomically(
+            nameof(AtomicSave_OverwriteKeepingBackup_LeavesOnlyTheDestinationAndTheBackup), KeepBackupOption());
+
+        Assert.That(FilesOf(result.Dir), Is.EqualTo(Sorted(result.Dest, result.Backup)));
+    }
+
+    /// <summary>KeepBackupOnUpdate が false (既定) なら、LastBackupPath は null のままになる。</summary>
+    [Test]
+    public void AtomicSave_OverwriteByDefault_HasNoBackupPath()
+    {
+        var result = OverwriteAtomically(nameof(AtomicSave_OverwriteByDefault_HasNoBackupPath),
+            new CompressionOption { AtomicSave = true });
+
+        Assert.That(result.Backup, Is.Null);
+    }
+
+    /// <summary>KeepBackupOnUpdate が false (既定) なら、.bak は削除され dest だけが残る。</summary>
+    [Test]
+    public void AtomicSave_OverwriteByDefault_LeavesOnlyTheDestination()
+    {
+        var result = OverwriteAtomically(nameof(AtomicSave_OverwriteByDefault_LeavesOnlyTheDestination),
+            new CompressionOption { AtomicSave = true });
+
+        Assert.That(FilesOf(result.Dir), Is.EqualTo(new[] { result.Dest }));
+    }
+
+    #endregion
+
+    #region Self update
+
+    /// <summary>自己更新 (src == dest) で KeepBackupOnUpdate を指定すると、LastBackupPath は GUID.bak になる。</summary>
+    [Test]
+    public void Update_SelfUpdateKeepingBackup_BackupPathHasTheGeneratedShape()
+    {
+        var result = UpdateItself(nameof(Update_SelfUpdateKeepingBackup_BackupPathHasTheGeneratedShape),
+            new CompressionOption { KeepBackupOnUpdate = true });
+
+        Assert.That(result.Backup, Does.Match(BackupPattern(result.Dir)));
+    }
+
+    /// <summary>自己更新で保持された .bak は、初回保存時の ZIP とバイト列が一致する (rename の向きの保証)。</summary>
+    [Test]
+    public void Update_SelfUpdateKeepingBackup_BackupHoldsTheOriginalBytes()
+    {
+        var result = UpdateItself(nameof(Update_SelfUpdateKeepingBackup_BackupHoldsTheOriginalBytes),
+            new CompressionOption { KeepBackupOnUpdate = true });
+
+        Assert.That(File.ReadAllBytes(result.Backup), Is.EqualTo(result.Original));
+    }
+
+    /// <summary>自己更新後の dest は、更新後の内容になる。</summary>
+    [Test]
+    public void Update_SelfUpdateKeepingBackup_ArchiveHoldsTheUpdatedEntry()
+    {
+        var result = UpdateItself(nameof(Update_SelfUpdateKeepingBackup_ArchiveHoldsTheUpdatedEntry),
+            new CompressionOption { KeepBackupOnUpdate = true });
+
+        Assert.That(NamesOf(result.Archive), Is.EqualTo(new[] { "Sample.tar" }));
+    }
+
+    /// <summary>自己更新後のフォルダーには、dest と .bak のほかに tmp が残らない。</summary>
+    [Test]
+    public void Update_SelfUpdateKeepingBackup_LeavesOnlyTheArchiveAndTheBackup()
+    {
+        var result = UpdateItself(nameof(Update_SelfUpdateKeepingBackup_LeavesOnlyTheArchiveAndTheBackup),
+            new CompressionOption { KeepBackupOnUpdate = true });
+
+        Assert.That(FilesOf(result.Dir), Is.EqualTo(Sorted(result.Archive, result.Backup)));
+    }
+
+    /// <summary>KeepBackupOnUpdate が false (既定) の自己更新では、LastBackupPath は null になる。</summary>
+    [Test]
+    public void Update_SelfUpdateByDefault_HasNoBackupPath()
+    {
+        var result = UpdateItself(nameof(Update_SelfUpdateByDefault_HasNoBackupPath), new CompressionOption());
+
+        Assert.That(result.Backup, Is.Null);
+    }
+
+    /// <summary>KeepBackupOnUpdate が false (既定) の自己更新では、.bak は削除され dest だけが残る。</summary>
+    [Test]
+    public void Update_SelfUpdateByDefault_LeavesOnlyTheArchive()
+    {
+        var result = UpdateItself(nameof(Update_SelfUpdateByDefault_LeavesOnlyTheArchive), new CompressionOption());
+
+        Assert.That(FilesOf(result.Dir), Is.EqualTo(new[] { result.Archive }));
+    }
+
+    /// <summary>大文字小文字だけが違う dest は同じファイルとみなされ、自己更新として .bak を退避する。</summary>
+    [Test]
+    public void Update_ADestinationDifferingOnlyInCase_IsASelfUpdate()
+    {
+        var dir = NewDirectory(nameof(Update_ADestinationDifferingOnlyInCase_IsASelfUpdate));
+        var archive = Path.Combine(dir, "test.zip");
+        using (var first = new ArchiveWriter(Format.Zip))
         {
-            AtomicSave  = true,
-            FlushToDisk = true,
-        };
-        using (var w = new ArchiveWriter(Format.Zip, opt))
-        {
-            w.Add(srcTxt);
-            w.Save(dest);
+            first.Add(GetSource("Sample.txt"));
+            first.Save(archive);
         }
 
-        Assert.That(File.Exists(dest), Is.True, "dest が作成されている");
-        // .tmp / .bak 残骸が無いこと
-        var leftovers = Directory.GetFiles(destDir, "*.tmp").Length
-                      + Directory.GetFiles(destDir, "*.bak").Length;
-        Assert.That(leftovers, Is.EqualTo(0), "tmp/bak 残骸が残っていない");
-
-        using var r = new ArchiveReader(dest);
-        Assert.That(r.Items.Count, Is.GreaterThan(0));
-    }
-
-    /* --------------------------------------------------------------------- */
-    ///
-    /// AtomicSave_Overwrite_KeepsBackup
-    ///
-    /// <summary>
-    /// AtomicSave=true + KeepBackupOnUpdate=true で既存 dest を上書きした場合、
-    /// .bak ファイルが残り LastBackupPath でパスが公開される。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
-    [Test]
-    public void AtomicSave_Overwrite_KeepsBackup()
-    {
-        var srcTxt = GetSource("Sample.txt");
-        var destDir = Get(nameof(AtomicSave_Overwrite_KeepsBackup));
-        Io.CreateDirectory(destDir);
-        var dest = Path.Combine(destDir, "out.zip");
-
-        // Step 1: 初回保存 (上書き元の dest 準備)
-        using (var w1 = new ArchiveWriter(Format.Zip))
+        string backup;
+        using (var writer = new ArchiveWriter(Format.Zip, new CompressionOption { KeepBackupOnUpdate = true }))
         {
-            w1.Add(srcTxt);
-            w1.Save(dest);
-        }
-        Assert.That(File.Exists(dest), Is.True);
-        var initialSize = new FileInfo(dest).Length;
-
-        // Step 2: AtomicSave + KeepBackupOnUpdate で上書き
-        var srcBin = GetSource("Sample.tar");  // 別ファイルで上書き
-        var opt = new CompressionOption
-        {
-            AtomicSave          = true,
-            KeepBackupOnUpdate  = true,
-            FlushToDisk         = true,
-        };
-        string backupPath;
-        using (var w2 = new ArchiveWriter(Format.Zip, opt))
-        {
-            w2.Add(srcBin);
-            w2.Save(dest);
-            backupPath = w2.LastBackupPath;
+            writer.Remove("Sample.txt");
+            writer.Add(GetSource("Sample.tar"));
+            writer.Update(archive, Path.Combine(dir, "TEST.ZIP"));
+            backup = writer.LastBackupPath;
         }
 
-        // LastBackupPath が設定され、.bak ファイルが実在すること
-        Assert.That(backupPath, Is.Not.Null, "LastBackupPath が設定されている");
-        Assert.That(File.Exists(backupPath), Is.True, $".bak ファイル {backupPath} が実在する");
-        Assert.That(new FileInfo(backupPath).Length, Is.EqualTo(initialSize),
-            ".bak は元の dest のサイズと一致する (中身が保存されている)");
-
-        // dest は新しい内容に上書きされていること
-        using var r = new ArchiveReader(dest);
-        Assert.That(r.Items.Any(e => e.FullName.Contains("Sample.tar")), Is.True,
-            "dest は新しい内容で上書きされている");
+        Assert.That(backup, Does.Match(BackupPattern(dir)));
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// AtomicSave_Overwrite_DeletesBackupByDefault
-    ///
-    /// <summary>
-    /// AtomicSave=true かつ KeepBackupOnUpdate=false (デフォルト) で上書きした場合、
-    /// .bak は自動削除されて LastBackupPath は null のままになる。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
-    [Test]
-    public void AtomicSave_Overwrite_DeletesBackupByDefault()
-    {
-        var srcTxt = GetSource("Sample.txt");
-        var destDir = Get(nameof(AtomicSave_Overwrite_DeletesBackupByDefault));
-        Io.CreateDirectory(destDir);
-        var dest = Path.Combine(destDir, "out.zip");
+    #endregion
 
-        using (var w1 = new ArchiveWriter(Format.Zip))
-        {
-            w1.Add(srcTxt);
-            w1.Save(dest);
-        }
+    #region ArchiveUpdateException / BackupPaths
 
-        var opt = new CompressionOption { AtomicSave = true };  // KeepBackupOnUpdate=false がデフォルト
-        using (var w2 = new ArchiveWriter(Format.Zip, opt))
-        {
-            w2.Add(srcTxt);
-            w2.Save(dest);
-            Assert.That(w2.LastBackupPath, Is.Null, "デフォルトでは LastBackupPath は null");
-        }
-
-        var leftovers = Directory.GetFiles(destDir, "*.bak").Length;
-        Assert.That(leftovers, Is.EqualTo(0), ".bak は自動削除される");
-    }
-
-    /* --------------------------------------------------------------------- */
-    ///
-    /// Update_SelfUpdate_KeepBackup
-    ///
-    /// <summary>
-    /// Update(string src, string dest) で src==dest の自己更新時に
-    /// KeepBackupOnUpdate=true を指定すると .bak が保持される。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
-    [Test]
-    public void Update_SelfUpdate_KeepBackup()
-    {
-        var srcTxt = GetSource("Sample.txt");
-        var destDir = Get(nameof(Update_SelfUpdate_KeepBackup));
-        Io.CreateDirectory(destDir);
-        var archive = Path.Combine(destDir, "test.zip");
-
-        // 初回作成
-        using (var w = new ArchiveWriter(Format.Zip))
-        {
-            w.Add(srcTxt);
-            w.Save(archive);
-        }
-
-        // 初回保存時の ZIP バイト列をキャプチャ (後で .bak と byte 一致を確認)
-        var originalBytes = File.ReadAllBytes(archive);
-
-        // 自己更新 (KeepBackupOnUpdate=true)
-        var opt = new CompressionOption { KeepBackupOnUpdate = true };
-        string backupPath;
-        using (var w = new ArchiveWriter(Format.Zip, opt))
-        {
-            w.Remove("Sample.txt");
-            w.Add(GetSource("Sample.tar"));
-            w.Update(archive, archive);
-            backupPath = w.LastBackupPath;
-        }
-
-        Assert.That(backupPath, Is.Not.Null, "LastBackupPath が設定されている");
-        Assert.That(File.Exists(backupPath), Is.True, ".bak が実在する");
-
-        // .bak の中身が初回保存時のバイト列と完全一致することを検証 (rename 方向性を保証)
-        var backupBytes = File.ReadAllBytes(backupPath);
-        Assert.That(backupBytes, Is.EqualTo(originalBytes),
-            ".bak の内容が初回保存時の ZIP と完全一致すること");
-
-        // dest は更新後の内容
-        using var r = new ArchiveReader(archive);
-        Assert.That(r.Items.Any(e => e.FullName.Contains("Sample.tar")), Is.True);
-    }
-
-    /* --------------------------------------------------------------------- */
-    ///
-    /// AtomicSave_VolumeSize_ThrowsInvalidOperation
-    ///
-    /// <summary>
-    /// AtomicSave=true と VolumeSize>0 の組み合わせは InvalidOperationException を
-    /// スローすること (サイレント downgrade させない)。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
-    [Test]
-    public void AtomicSave_VolumeSize_ThrowsInvalidOperation()
-    {
-        var srcTxt = GetSource("Sample.txt");
-        var dest = Get(nameof(AtomicSave_VolumeSize_ThrowsInvalidOperation), "out.7z");
-
-        var opt = new CompressionOption
-        {
-            AtomicSave  = true,
-            VolumeSize  = 1024 * 1024,
-        };
-        using var w = new ArchiveWriter(Format.SevenZip, opt);
-        w.Add(srcTxt);
-        Assert.Throws<System.InvalidOperationException>(() => w.Save(dest),
-            "AtomicSave + VolumeSize>0 は InvalidOperationException");
-    }
-
-    /* --------------------------------------------------------------------- */
-    ///
-    /// Validate_NegativeVolumeSize_ThrowsArgumentOutOfRange
-    ///
-    /// <summary>
-    /// CompressionOption.VolumeSize が負値の場合、Save 時に
-    /// ArgumentOutOfRangeException を投げること。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
-    [Test]
-    public void Validate_NegativeVolumeSize_ThrowsArgumentOutOfRange()
-    {
-        var srcTxt = GetSource("Sample.txt");
-        var dest = Get(nameof(Validate_NegativeVolumeSize_ThrowsArgumentOutOfRange), "out.7z");
-
-        using var w = new ArchiveWriter(Format.SevenZip, new CompressionOption { VolumeSize = -1 });
-        w.Add(srcTxt);
-        Assert.Throws<ArgumentOutOfRangeException>(() => w.Save(dest));
-    }
-
-    /* --------------------------------------------------------------------- */
-    ///
-    /// Validate_NegativeThreadCount_ThrowsArgumentOutOfRange
-    ///
-    /// <summary>
-    /// CompressionOption.ThreadCount が負値の場合、Save 時に
-    /// ArgumentOutOfRangeException を投げること（0 は auto なので許容）。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
-    [Test]
-    public void Validate_NegativeThreadCount_ThrowsArgumentOutOfRange()
-    {
-        var srcTxt = GetSource("Sample.txt");
-        var dest = Get(nameof(Validate_NegativeThreadCount_ThrowsArgumentOutOfRange), "out.7z");
-
-        using var w = new ArchiveWriter(Format.SevenZip, new CompressionOption { ThreadCount = -1 });
-        w.Add(srcTxt);
-        Assert.Throws<ArgumentOutOfRangeException>(() => w.Save(dest));
-    }
-
-    /* --------------------------------------------------------------------- */
-    ///
-    /// Validate_TarWithPassword_ThrowsInvalidOperation
-    ///
-    /// <summary>
-    /// Format.Tar は暗号化非対応なので、Password 指定時は Save で
-    /// InvalidOperationException を投げること（黙って無視しないこと）。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
-    [Test]
-    public void Validate_TarWithPassword_ThrowsInvalidOperation()
-    {
-        var srcTxt = GetSource("Sample.txt");
-        var dest = Get(nameof(Validate_TarWithPassword_ThrowsInvalidOperation), "out.tar");
-
-        using var w = new ArchiveWriter(Format.Tar, new CompressionOption { Password = "secret" });
-        w.Add(srcTxt);
-        Assert.Throws<InvalidOperationException>(() => w.Save(dest));
-    }
-
-    /* --------------------------------------------------------------------- */
-    ///
-    /// ArchiveUpdateException_ExposesRecoveryPaths
-    ///
-    /// <summary>
-    /// ArchiveUpdateException が手動復旧に必要な OriginalPath / BackupPath と
-    /// 内側の例外を保持すること（README が公開契約として明記している）。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    /// <summary>ArchiveUpdateException は、手動復旧に必要な OriginalPath / BackupPath と内側の例外を保持する。</summary>
     [Test]
     public void ArchiveUpdateException_ExposesRecoveryPaths()
     {
         var inner = new IOException("move failed");
-        var src = new ArchiveUpdateException("failed", @"C:\dir\a.zip", @"C:\dir\a.bak", inner);
 
-        Assert.That(src.OriginalPath, Is.EqualTo(@"C:\dir\a.zip"));
-        Assert.That(src.BackupPath, Is.EqualTo(@"C:\dir\a.bak"));
-        Assert.That(src.InnerException, Is.SameAs(inner));
-        Assert.That(src.Message, Is.EqualTo("failed"));
+        var error = new ArchiveUpdateException("failed", @"C:\dir\a.zip", @"C:\dir\a.bak", inner);
+
+        Assert.That((error.OriginalPath, error.BackupPath, error.InnerException, error.Message),
+            Is.EqualTo((@"C:\dir\a.zip", @"C:\dir\a.bak", (Exception)inner, "failed")));
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// BackupPaths_MultipleCalls_AutoCleanup
-    ///
-    /// <summary>
-    /// AtomicSave + KeepBackupOnUpdate で複数回 Save を呼んだ場合、前回の .bak は
-    /// 自動削除されて孤立しないこと。BackupPaths には最新の .bak のみ残る。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    /// <summary>2 回目の Save では、前回の .bak が自動削除され、最新の .bak だけがフォルダーに残る。</summary>
     [Test]
-    public void BackupPaths_MultipleCalls_AutoCleanup()
+    public void BackupPaths_MultipleCalls_LeavesOnlyTheLatestBackup()
     {
-        var srcTxt = GetSource("Sample.txt");
-        var destDir = Get(nameof(BackupPaths_MultipleCalls_AutoCleanup));
-        Io.CreateDirectory(destDir);
-        var dest = Path.Combine(destDir, "out.zip");
+        var result = SaveTwiceKeepingBackup(nameof(BackupPaths_MultipleCalls_LeavesOnlyTheLatestBackup));
 
-        // 初回: dest を作成
-        using (var w0 = new ArchiveWriter(Format.Zip))
+        Assert.That(FilesOf(result.Dir), Is.EqualTo(Sorted(result.Dest, result.Second)));
+    }
+
+    /// <summary>BackupPaths には、最新の .bak だけが残る。</summary>
+    [Test]
+    public void BackupPaths_MultipleCalls_HoldsOnlyTheLatestBackup()
+    {
+        var result = SaveTwiceKeepingBackup(nameof(BackupPaths_MultipleCalls_HoldsOnlyTheLatestBackup));
+
+        Assert.That(result.Paths, Is.EqualTo(new[] { result.Second }));
+    }
+
+    /// <summary>Save のたびに、別の GUID.bak のパスが生成される。</summary>
+    [Test]
+    public void BackupPaths_MultipleCalls_GeneratesANewBackupPathEachTime()
+    {
+        var result = SaveTwiceKeepingBackup(nameof(BackupPaths_MultipleCalls_GeneratesANewBackupPathEachTime));
+
+        Assert.That(result.Second, Is.Not.EqualTo(result.First));
+    }
+
+    /// <summary>Save のたびに生成される .bak は、どちらも dest と同じフォルダーの GUID.bak になる。</summary>
+    [Test]
+    public void BackupPaths_MultipleCalls_BackupPathsHaveTheGeneratedShape()
+    {
+        var result = SaveTwiceKeepingBackup(nameof(BackupPaths_MultipleCalls_BackupPathsHaveTheGeneratedShape));
+
+        Assert.That(new[] { result.First, result.Second }, Is.All.Matches(BackupPattern(result.Dir)));
+    }
+
+    #endregion
+
+    #region Implementations
+
+    private const int ChunkSize = 8 * 1024;
+
+    private static readonly string NegativeThreadCountMessage = new ArgumentOutOfRangeException(
+        "ThreadCount", -1, "ThreadCount must be zero (auto) or positive.").Message;
+
+    /// <summary>dest と同じフォルダーに作られる GUID.bak のパスを照合する正規表現を返す。</summary>
+    private static string BackupPattern(string dir) =>
+        "^" + Regex.Escape(dir + Path.DirectorySeparatorChar) + "[0-9a-f]{32}\\.bak$";
+
+    private static CompressionOption KeepBackupOption() => new()
+    {
+        AtomicSave         = true,
+        KeepBackupOnUpdate = true,
+        FlushToDisk        = true,
+    };
+
+    private string NewDirectory(string name)
+    {
+        var dir = Get(name);
+        Io.CreateDirectory(dir);
+        return dir;
+    }
+
+    /// <summary>フォルダー直下のファイルを、序数順の絶対パスで返す。</summary>
+    private static string[] FilesOf(string dir) => Sorted(Directory.GetFiles(dir));
+
+    private static string[] Sorted(params string[] paths) =>
+        [.. paths.OrderBy(e => e, StringComparer.Ordinal)];
+
+    private static List<string> NamesOf(string archive)
+    {
+        using var reader = new ArchiveReader(archive);
+        return [.. reader.Items.Select(e => e.FullName)];
+    }
+
+    private static List<string> NamesOf(Stream archive)
+    {
+        archive.Position = 0;
+        using var reader = new ArchiveReader(archive);
+        return [.. reader.Items.Select(e => e.FullName)];
+    }
+
+    private static int IndexOf(byte[] archive, string name)
+    {
+        using var reader = new ArchiveReader(new MemoryStream(archive));
+        return reader.Items.Single(e => e.FullName == name).Index;
+    }
+
+    /// <summary>指定した名前のエントリだけを持つ ZIP を作る (内容は名前の文字列)。</summary>
+    private static byte[] ZipOf(params string[] names)
+    {
+        var sources = names.Select(e => new MemoryStream(Encoding.UTF8.GetBytes(e))).ToList();
+        try
         {
-            w0.Add(srcTxt);
-            w0.Save(dest);
+            using var output = new MemoryStream();
+            using (var writer = new ArchiveWriter(Format.Zip))
+            {
+                for (var i = 0; i < names.Length; i++) writer.Add(sources[i], names[i]);
+                writer.Save(output);
+            }
+            return output.ToArray();
+        }
+        finally { foreach (var e in sources) e.Dispose(); }
+    }
+
+    private ZipArchiveEntity FirstZipFile()
+    {
+        using var reader = new ArchiveReader(GetSource("Sample.zip"));
+        return (ZipArchiveEntity)reader.Items.First(e => !e.IsDirectory);
+    }
+
+    private (string Dir, string Dest) SaveAtomicallyAsNew(string name)
+    {
+        var dir = NewDirectory(name);
+        var dest = Path.Combine(dir, "out.zip");
+
+        using var writer = new ArchiveWriter(Format.Zip,
+            new CompressionOption { AtomicSave = true, FlushToDisk = true });
+        writer.Add(GetSource("Sample.txt"));
+        writer.Save(dest);
+        return (dir, dest);
+    }
+
+    /// <summary>Sample.txt の ZIP を、Sample.tar だけの ZIP で AtomicSave 上書きする。</summary>
+    private (string Dir, string Dest, byte[] Original, string Backup) OverwriteAtomically(
+        string name, CompressionOption option)
+    {
+        var dir = NewDirectory(name);
+        var dest = Path.Combine(dir, "out.zip");
+        using (var first = new ArchiveWriter(Format.Zip))
+        {
+            first.Add(GetSource("Sample.txt"));
+            first.Save(dest);
+        }
+        var original = File.ReadAllBytes(dest);
+
+        using var second = new ArchiveWriter(Format.Zip, option);
+        second.Add(GetSource("Sample.tar"));
+        second.Save(dest);
+        return (dir, dest, original, second.LastBackupPath);
+    }
+
+    /// <summary>Sample.txt の ZIP を、Sample.tar だけの ZIP へ自己更新 (src == dest) する。</summary>
+    private (string Dir, string Archive, byte[] Original, string Backup) UpdateItself(
+        string name, CompressionOption option)
+    {
+        var dir = NewDirectory(name);
+        var archive = Path.Combine(dir, "test.zip");
+        using (var first = new ArchiveWriter(Format.Zip))
+        {
+            first.Add(GetSource("Sample.txt"));
+            first.Save(archive);
+        }
+        var original = File.ReadAllBytes(archive);
+
+        using var writer = new ArchiveWriter(Format.Zip, option);
+        writer.Remove("Sample.txt");
+        writer.Add(GetSource("Sample.tar"));
+        writer.Update(archive, archive);
+        return (dir, archive, original, writer.LastBackupPath);
+    }
+
+    private (string Dir, string Dest, string First, string Second, string[] Paths) SaveTwiceKeepingBackup(
+        string name)
+    {
+        var dir = NewDirectory(name);
+        var dest = Path.Combine(dir, "out.zip");
+        using (var initial = new ArchiveWriter(Format.Zip))
+        {
+            initial.Add(GetSource("Sample.txt"));
+            initial.Save(dest);
         }
 
-        var opt = new CompressionOption
-        {
-            AtomicSave          = true,
-            KeepBackupOnUpdate  = true,
-        };
-        using var w = new ArchiveWriter(Format.Zip, opt);
-        w.Add(srcTxt);
-
-        // 1 回目: .bak が生成される
-        w.Save(dest);
-        var first = w.LastBackupPath;
-        Assert.That(first, Is.Not.Null);
-        Assert.That(File.Exists(first), Is.True, "1 回目の .bak が存在");
-
-        // 2 回目: 前回の .bak は自動削除、新しい .bak が生成される
-        w.Save(dest);
-        var second = w.LastBackupPath;
-        Assert.That(second, Is.Not.Null);
-        Assert.That(second, Is.Not.EqualTo(first), "2 回目の .bak は異なるパス");
-        Assert.That(File.Exists(first), Is.False, "前回の .bak は自動削除されている");
-        Assert.That(File.Exists(second), Is.True, "最新の .bak のみ存在");
-        Assert.That(w.BackupPaths.Count, Is.EqualTo(1), "BackupPaths には最新のみ残る");
+        using var writer = new ArchiveWriter(Format.Zip,
+            new CompressionOption { AtomicSave = true, KeepBackupOnUpdate = true });
+        writer.Add(GetSource("Sample.txt"));
+        writer.Save(dest);
+        var first = writer.LastBackupPath;
+        writer.Save(dest);
+        return (dir, dest, first, writer.LastBackupPath, [.. writer.BackupPaths]);
     }
+
+    /// <summary>
+    /// 8 KiB の乱数ファイル 3 つ (非圧縮) を 7z で保存し、volumeSize ごとに分割する。
+    /// 書庫は 24 KiB 強になるため、ボリュームは 3 つに収まらず、volumeSize が 8 KiB なら 4 つになる。
+    /// 入力は <c>{name}\src</c>、出力は <c>{name}\dest\out.7z.NNN</c> に置く。
+    /// </summary>
+    private string SaveInVolumes(string name, bool flushToDisk, int volumeSize)
+    {
+        var source = Get(name, "src");
+        Io.CreateDirectory(source);
+        var random = new Random(42);
+        for (var i = 0; i < 3; i++)
+        {
+            var bytes = new byte[ChunkSize];
+            random.NextBytes(bytes);
+            File.WriteAllBytes(Io.Combine(source, $"chunk{i}.bin"), bytes);
+        }
+
+        var dest = Get(name, "dest", "out.7z");
+        var option = new CompressionOption
+        {
+            CompressionLevel = CompressionLevel.Fast,
+            VolumeSize       = volumeSize,
+            FlushToDisk      = flushToDisk,
+        };
+        using var writer = new ArchiveWriter(Format.SevenZip, option);
+        writer.Add(source, "src");
+        writer.Save(dest);
+        return dest;
+    }
+
+    private static string[] VolumesOf(string dest) => Sorted(Directory.GetFiles(
+        Io.GetDirectoryName(dest), Path.GetFileName(dest) + ".*"));
+
+    /// <summary>フォルダー直下のファイルを「名前:SHA-256」の一覧にする。</summary>
+    private static string[] HashesOf(string dir) => [.. Sorted(Directory.GetFiles(dir)).Select(e =>
+        $"{Path.GetFileName(e)}:{Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(e)))}")];
+
+    private sealed class NonSeekableStream : MemoryStream
+    {
+        public override bool CanSeek => false;
+    }
+
+    #endregion
 }

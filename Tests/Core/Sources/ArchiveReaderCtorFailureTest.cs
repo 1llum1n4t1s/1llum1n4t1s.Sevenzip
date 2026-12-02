@@ -19,112 +19,166 @@
 using Cube.Tests.Fixtures;
 using NUnit.Framework;
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 namespace Cube.FileSystem.SevenZip.Tests;
 
-/* ------------------------------------------------------------------------- */
-///
-/// ArchiveReaderCtorFailureTest
-///
 /// <summary>
-/// ArchiveReader のコンストラクタ失敗時 (ヘッダ暗号化書庫をパスワード無しで
-/// 開く等) のクリーンアップを検証する。
+/// ArchiveReader のコンストラクタが失敗したときの通知とクリーンアップを検証する。
+/// </summary>
+/// <remarks>
 /// 旧実装は ctor 失敗時に取得済みリソースを解放せず throw していたため、
 /// (1) FileStream・COM ラッパー・ライブラリ参照カウントが GC までリークし、
-/// (2) 孤児化したインスタンスの finalizer (~DisposableBase → Dispose(false)) が
-///     先に finalize 済みの ComObject (IInArchive) の Close() を呼んで
-///     ObjectDisposedException → finalizer スレッド未処理例外 → プロセス
-///     クラッシュを引き起こしていた (Lhamiel テストスイートで再現・実測)。
-/// </summary>
-///
-/* ------------------------------------------------------------------------- */
+/// (2) 孤児化したインスタンスの finalizer が先に finalize 済みの ComObject (IInArchive) の
+///     Close() を呼んで ObjectDisposedException → finalizer スレッド未処理例外 →
+///     プロセスクラッシュを引き起こしていた (Lhamiel テストスイートで再現・実測)。
+/// 7-Zip 26.x では、パスワード無しや誤ったパスワードでのヘッダー暗号化書庫のオープン失敗は
+/// IsNotArc (S_FALSE) で通知される。
+/// </remarks>
 [TestFixture]
 internal class ArchiveReaderCtorFailureTest : FileFixture
 {
-    #region Tests
+    #region Failures
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// OpenHeaderEncrypted_WithoutPassword_ReleasesFileHandle
-    ///
-    /// <summary>
-    /// ヘッダ暗号化書庫をパスワード無しで開いて ctor が失敗したとき、
-    /// 開いた FileStream が同期的に解放されることを確認する
-    /// (旧実装は GC までファイルハンドルをリークしていた)。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    /// <summary>パスワード無しのヘッダー暗号化書庫は、IsNotArc の SevenZipException になる。</summary>
     [Test]
-    public void OpenHeaderEncrypted_WithoutPassword_ReleasesFileHandle()
+    public void AHeaderEncryptedArchiveWithoutAPassword_IsRejectedAsNotAnArchive()
     {
-        // GetSource の共有資材を排他オープンすると他テストと競合するため作業用にコピー
-        var src = Get("CtorFailureHandle.7z");
-        File.Copy(GetSource("PasswordHeader.7z"), src, overwrite: true);
+        var src = Copy("PasswordHeader.7z");
 
-        Assert.That(() => { using var r = new ArchiveReader(src); }, Throws.Exception);
+        var error = Assert.Throws<SevenZipException>(() => { using var r = new ArchiveReader(src); });
 
-        // ctor 失敗直後に排他アクセスできる = ハンドルが解放されている
+        Assert.That(error.Code, Is.EqualTo(SevenZipCode.IsNotArc));
+    }
+
+    /// <summary>壊れた書庫 (ヘッダーまで届かない 7z) は、IsNotArc の SevenZipException になる。</summary>
+    [Test]
+    public void ABrokenArchive_IsRejectedAsNotAnArchive()
+    {
+        using var src = new MemoryStream(BrokenSevenZip());
+
+        var error = Assert.Throws<SevenZipException>(() => { using var r = new ArchiveReader(src); });
+
+        Assert.That(error.Code, Is.EqualTo(SevenZipCode.IsNotArc));
+    }
+
+    /// <summary>パスワードの問い合わせが例外を投げると、HeadersError に包み、元の例外を内包する。</summary>
+    [Test]
+    public void AThrowingPasswordQuery_IsWrappedAsAHeadersError()
+    {
+        var src      = Copy("PasswordHeader.7z");
+        var expected = new InvalidOperationException("query failure");
+
+        var error = Assert.Throws<SevenZipException>(() =>
+        {
+            using var r = new ArchiveReader(src, new Query<string>(_ => throw expected));
+        });
+
+        Assert.That((error.Code, error.InnerException), Is.EqualTo((SevenZipCode.HeadersError, (Exception)expected)));
+    }
+
+    #endregion
+
+    #region Cleanup
+
+    /// <summary>失敗した ctor は、開いたファイルのハンドルを同期的に解放する。</summary>
+    [Test]
+    public void AFailedOpenOfAFile_ReleasesTheFileHandle()
+    {
+        var src = Copy("PasswordHeader.7z");
+        Assert.Throws<SevenZipException>(() => { using var r = new ArchiveReader(src); });
+
+        // 失敗直後に排他アクセスできる = ハンドルが解放されている
         Assert.That(() =>
         {
             using var fs = new FileStream(src, FileMode.Open, FileAccess.Read, FileShare.None);
         }, Throws.Nothing);
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// OpenHeaderEncrypted_WithoutPassword_DoesNotCrashFinalizerThread
-    ///
-    /// <summary>
-    /// ctor 失敗を繰り返した後に finalizer を強制実行しても、finalizer
-    /// スレッドの未処理例外 (= プロセスクラッシュ) が起きないことを確認する。
-    /// 旧実装では本テストがプロセスごと落ちる。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    /// <summary>失敗した ctor は、所有権を受け取った Stream を閉じる。</summary>
     [Test]
-    public void OpenHeaderEncrypted_WithoutPassword_DoesNotCrashFinalizerThread()
+    public void AFailedOpenOfAnOwnedStream_ClosesTheStream()
     {
-        var src = Get("CtorFailureFinalizer.7z");
-        File.Copy(GetSource("PasswordHeader.7z"), src, overwrite: true);
+        using var src = new MemoryStream(BrokenSevenZip());
+        Assert.Throws<SevenZipException>(() => { using var r = new ArchiveReader(src, leaveOpen: false); });
 
-        for (var i = 0; i < 5; i++)
-        {
-            Assert.That(() => { using var r = new ArchiveReader(src); }, Throws.Exception);
-        }
-
-        // 孤児が残っていれば finalizer がここで走る。
-        // 修正後は ctor 内で Dispose + SuppressFinalize 済みのため何も起きない。
-        for (var i = 0; i < 3; i++)
-        {
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-        }
-
-        // ここまで到達 = finalizer スレッドが死んでいない
-        Assert.That(true, Is.True);
+        Assert.That(src.CanRead, Is.False);
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// OpenHeaderEncrypted_WithPassword_StillWorks
-    ///
-    /// <summary>
-    /// ctor 失敗のクリーンアップ追加後も、正しいパスワードでの読み取りが
-    /// 引き続き機能することを確認する (回帰ガード)。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    /// <summary>失敗した ctor は、呼び出し側が所有する Stream を閉じない。</summary>
     [Test]
-    public void OpenHeaderEncrypted_WithPassword_StillWorks()
+    public void AFailedOpenOfABorrowedStream_KeepsTheStreamOpen()
     {
-        var src = Get("CtorFailureWithPw.7z");
-        File.Copy(GetSource("PasswordHeader.7z"), src, overwrite: true);
+        using var src = new MemoryStream(BrokenSevenZip());
+        Assert.Throws<SevenZipException>(() => { using var r = new ArchiveReader(src, leaveOpen: true); });
 
-        // 直前の失敗 (孤児化ケース) の後でも正パスワードで開ける
-        Assert.That(() => { using var r = new ArchiveReader(src); }, Throws.Exception);
+        Assert.That(src.CanRead, Is.True);
+    }
+
+    /// <summary>
+    /// 失敗を繰り返した後に finalizer を強制実行しても、finalizer スレッドの未処理例外 (プロセスクラッシュ) は起きない。
+    /// </summary>
+    /// <remarks>
+    /// 失敗した ctor が自身を Dispose して finalizer を抑止していることの観測である。
+    /// 孤児が残ると finalizer がここで走り、旧実装では未処理例外でプロセスごと落ちた。
+    /// </remarks>
+    [Test]
+    public void RepeatedFailures_DoNotCrashTheFinalizerThread()
+    {
+        var src = Copy("PasswordHeader.7z");
+        var unhandled = new List<object>();
+        void Record(object sender, UnhandledExceptionEventArgs e) => unhandled.Add(e.ExceptionObject);
+
+        AppDomain.CurrentDomain.UnhandledException += Record;
+        try
+        {
+            for (var i = 0; i < 5; i++)
+            {
+                Assert.Throws<SevenZipException>(() => { using var r = new ArchiveReader(src); });
+            }
+            for (var i = 0; i < 3; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+        }
+        finally { AppDomain.CurrentDomain.UnhandledException -= Record; }
+
+        Assert.That(unhandled, Is.Empty);
+    }
+
+    /// <summary>失敗の後でも、正しいパスワードでヘッダー暗号化書庫を開ける。</summary>
+    [Test]
+    public void AfterAFailure_TheSameArchiveOpensWithThePassword()
+    {
+        var src = Copy("PasswordHeader.7z");
+        Assert.Throws<SevenZipException>(() => { using var r = new ArchiveReader(src); });
 
         using var reader = new ArchiveReader(src, "password");
-        Assert.That(reader.Items.Count, Is.GreaterThan(0));
+
+        Assert.That(reader.Items.Select(e => e.FullName),
+            Is.EqualTo(new[] { "Password", @"Password\Second.txt", @"Password\First.txt" }));
+    }
+
+    #endregion
+
+    #region Helpers
+
+    /// <summary>共有資材を排他オープンすると他のテストと競合するため、作業用にコピーして返す。</summary>
+    private string Copy(string filename)
+    {
+        var dest = Get(TestContext.CurrentContext.Test.Name, filename);
+        Io.CreateDirectory(Io.GetDirectoryName(dest));
+        File.Copy(GetSource(filename), dest, overwrite: true);
+        return dest;
+    }
+
+    /// <summary>ヘッダーまで届かない (半分で切れた) 7z のバイト列を返す。</summary>
+    private byte[] BrokenSevenZip()
+    {
+        var bytes = File.ReadAllBytes(GetSource("Password.7z"));
+        return bytes[..(bytes.Length / 2)];
     }
 
     #endregion

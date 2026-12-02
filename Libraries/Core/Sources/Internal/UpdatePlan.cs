@@ -207,6 +207,85 @@ internal sealed class UpdatePlan
 
     #endregion
 
+    #region Methods
+
+    /// <summary>
+    /// 削除名の集合から、削除対象となる既存インデックスの集合を収集する。
+    /// </summary>
+    /// <param name="existingPaths">既存インデックス順の相対パス ('\' 区切りに正規化済み)。</param>
+    /// <param name="removeNames">削除名の集合 (呼び出し側が OrdinalIgnoreCase で構築する)。</param>
+    /// <returns>削除対象のインデックス集合。削除名が空の場合は null。</returns>
+    /// <remarks>
+    /// path.StartsWith(name + "\\") は「path のいずれかの祖先ディレクトリが name と一致」と
+    /// 同値なので、祖先を辿って完全一致 Set に問い合わせれば削除名の件数 R に依存しない
+    /// (O(E × depth))。旧実装は非該当エントリ全件に対し prefixes を線形走査していたため
+    /// 実質 O(E×R) で、E=10万・R=1万 で 10^9 回の StartsWith になっていた。
+    /// </remarks>
+    internal static HashSet<uint> CollectRemoveSet(
+        IReadOnlyList<string> existingPaths, IReadOnlySet<string> removeNames)
+    {
+        if (removeNames.Count == 0) return null;
+
+        var result = new HashSet<uint>();
+        for (var i = 0; i < existingPaths.Count; i++)
+        {
+            var path = existingPaths[i];
+            if (path.Length == 0) continue;
+
+            // 自身と全祖先を O(1) で判定する
+            var cursor = path;
+            while (cursor.Length > 0)
+            {
+                if (removeNames.Contains(cursor)) { result.Add((uint)i); break; }
+
+                var sep = cursor.LastIndexOf('\\');
+                if (sep <= 0) break;
+                cursor = cursor[..sep];
+            }
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// 公開 API の renameMap (int キー) を UpdatePlan 用の uint キーへ正規化する。
+    /// </summary>
+    /// <param name="renameMap">既存インデックス → 新しい相対パス。null 可。</param>
+    /// <param name="existingCount">既存アーカイブ内のアイテム数。</param>
+    /// <param name="sanitize">rename 値をサニタイズする関数 (Zip Slip 生成側対策)。</param>
+    /// <returns>正規化済みのマップ。入力が null または空の場合は null。</returns>
+    /// <exception cref="ArgumentOutOfRangeException">キーが負、または既存アイテム数以上の場合。</exception>
+    /// <exception cref="ArgumentException">サニタイズ後に空となる rename 値がある場合。</exception>
+    /// <remarks>
+    /// 範囲外のキーは誤ったインデックスの指定なので <see cref="ArgumentOutOfRangeException"/> で拒否する。
+    /// 値が null/empty は「削除」意図なのでそのまま渡す (UpdatePlan 側で削除扱い)。
+    /// </remarks>
+    internal static Dictionary<uint, string> NormalizeRenameMap(
+        IReadOnlyDictionary<int, string> renameMap, int existingCount, Func<string, string> sanitize)
+    {
+        if (renameMap is null || renameMap.Count == 0) return null;
+
+        var result = new Dictionary<uint, string>(renameMap.Count);
+        foreach (var kv in renameMap)
+        {
+            if (kv.Key < 0 || kv.Key >= existingCount) throw new ArgumentOutOfRangeException(
+                nameof(renameMap), kv.Key,
+                "The renameMap key must be a valid index of an existing archive entry.");
+            if (string.IsNullOrEmpty(kv.Value))
+            {
+                result[(uint)kv.Key] = kv.Value;
+                continue;
+            }
+
+            var sanitized = sanitize(kv.Value);
+            if (string.IsNullOrEmpty(sanitized)) throw new ArgumentException(
+                "The renamed archive path must contain at least one safe path segment.", nameof(renameMap));
+            result[(uint)kv.Key] = sanitized;
+        }
+        return result;
+    }
+
+    #endregion
+
     #region Implementations
 
     /// <summary>

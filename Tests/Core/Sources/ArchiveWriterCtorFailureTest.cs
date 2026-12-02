@@ -19,6 +19,9 @@
 using Cube.Tests.Fixtures;
 using NUnit.Framework;
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.InteropServices;
 namespace Cube.FileSystem.SevenZip.Tests;
 
 /* ------------------------------------------------------------------------- */
@@ -74,7 +77,7 @@ internal class ArchiveWriterCtorFailureTest : FileFixture
     {
         Assert.That(
             () => { using var w = new ArchiveWriter(Format.Rar); },
-            Throws.Exception
+            Throws.TypeOf<COMException>().With.Property(nameof(COMException.HResult)).EqualTo(ClassNotAvailable)
         );
     }
 
@@ -93,23 +96,30 @@ internal class ArchiveWriterCtorFailureTest : FileFixture
     [Test]
     public void UnsupportedFormat_DoesNotCrashFinalizerThread()
     {
-        for (var i = 0; i < 5; i++)
-        {
-            Assert.That(
-                () => { using var w = new ArchiveWriter(Format.Rar); },
-                Throws.Exception
-            );
-        }
+        var unhandled = new List<object>();
+        void Record(object sender, UnhandledExceptionEventArgs e) => unhandled.Add(e.ExceptionObject);
 
-        // 孤児が残っていれば finalizer がここで走る。
-        for (var i = 0; i < 3; i++)
+        AppDomain.CurrentDomain.UnhandledException += Record;
+        try
         {
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-        }
+            for (var i = 0; i < 5; i++)
+            {
+                Assert.That(
+                    () => { using var w = new ArchiveWriter(Format.Rar); },
+                    Throws.TypeOf<COMException>().With.Property(nameof(COMException.HResult)).EqualTo(ClassNotAvailable)
+                );
+            }
 
-        // ここまで到達 = finalizer スレッドが死んでいない
-        Assert.That(true, Is.True);
+            // 孤児が残っていれば finalizer がここで走る。
+            for (var i = 0; i < 3; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+        }
+        finally { AppDomain.CurrentDomain.UnhandledException -= Record; }
+
+        Assert.That(unhandled, Is.Empty);
     }
 
     /* --------------------------------------------------------------------- */
@@ -129,7 +139,7 @@ internal class ArchiveWriterCtorFailureTest : FileFixture
         // 直前の失敗 (孤児化ケース) の後でも正常に圧縮できる
         Assert.That(
             () => { using var w = new ArchiveWriter(Format.Rar); },
-            Throws.Exception
+            Throws.TypeOf<COMException>().With.Property(nameof(COMException.HResult)).EqualTo(ClassNotAvailable)
         );
 
         var dest = Get($"{nameof(SupportedFormat_StillWorks)}.zip");
@@ -140,8 +150,15 @@ internal class ArchiveWriterCtorFailureTest : FileFixture
         }
 
         using var reader = new ArchiveReader(dest);
-        Assert.That(reader.Items.Count, Is.GreaterThan(0));
+        Assert.That(reader.Items.Select(e => e.FullName), Is.EqualTo(new[] { "Sample.txt" }));
     }
+
+    #endregion
+
+    #region Fields
+
+    // CLASS_E_CLASSNOTAVAILABLE: 7z.dll が書き込み用のクラスを提供しない形式 (Rar など)。
+    private const int ClassNotAvailable = unchecked((int)0x80040111);
 
     #endregion
 }

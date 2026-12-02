@@ -25,114 +25,135 @@ using System.Linq;
 namespace Cube.FileSystem.SevenZip.Tests;
 
 /// <summary>
-/// 再解析ポイントを含むファイルシステム操作の安全性を検証する。
+/// 再解析ポイント (ディレクトリ junction・シンボリックリンク) を含むファイルシステム操作の
+/// 安全性を検証する。各テストは、リンク先 (outside) の sentinel.txt が無傷のままであることを確かめる。
 /// </summary>
 [TestFixture]
 internal class ReparsePointSafetyTest : FileFixture
 {
+    #region Writer
+
+    /// <summary>追加元の中のディレクトリ junction は、Add が AccessException で拒否する。</summary>
     [Test]
-    public void ArchiveWriterRejectsDirectoryJunction()
+    public void AJunctionInTheSource_IsRejectedByAdd()
     {
-        var src     = Get(nameof(ArchiveWriterRejectsDirectoryJunction), "src");
-        var outside = Get(nameof(ArchiveWriterRejectsDirectoryJunction), "outside");
-        Directory.CreateDirectory(src);
-        Directory.CreateDirectory(outside);
-        var sentinel = Path.Combine(outside, "sentinel.txt");
-        File.WriteAllText(sentinel, "sentinel");
-        var link = Path.Combine(src, "junction");
-        CreateJunction(link, outside);
+        var (src, outside, link) = Layout(nameof(AJunctionInTheSource_IsRejectedByAdd));
 
         try
         {
             using var writer = new ArchiveWriter(Format.Zip);
+
             Assert.Throws<AccessException>(() => writer.Add(src));
-            Assert.That(File.Exists(sentinel), Is.True);
+            Assert.That(Sentinel(outside), Is.EqualTo("sentinel"));
         }
         finally { DeleteJunction(link); }
     }
 
+    /// <summary>SkipInaccessibleFiles が有効なら、追加元の中の junction を通知してスキップする。</summary>
     [Test]
-    public void ArchiveWriterCanReportAndSkipDirectoryJunction()
+    public void AJunctionInTheSource_IsReportedAndSkippedWhenSkippingIsEnabled()
     {
-        var src     = Get(nameof(ArchiveWriterCanReportAndSkipDirectoryJunction), "src");
-        var outside = Get(nameof(ArchiveWriterCanReportAndSkipDirectoryJunction), "outside");
-        var dest    = Get(nameof(ArchiveWriterCanReportAndSkipDirectoryJunction), "out.zip");
-        Directory.CreateDirectory(src);
-        Directory.CreateDirectory(outside);
-        File.WriteAllText(Path.Combine(outside, "sentinel.txt"), "sentinel");
-        var link = Path.Combine(src, "junction");
-        CreateJunction(link, outside);
+        var name = nameof(AJunctionInTheSource_IsReportedAndSkippedWhenSkippingIsEnabled);
+        var (src, _, link) = Layout(name);
+        var dest    = Get(name, "out.zip");
+        var skipped = new List<FileSkippedEventArgs>();
 
         try
         {
-            var skipped = new List<FileSkippedEventArgs>();
-            var options = new CompressionOption { SkipInaccessibleFiles = true };
-            using (var writer = new ArchiveWriter(Format.Zip, options))
+            using (var writer = new ArchiveWriter(Format.Zip, new CompressionOption { SkipInaccessibleFiles = true }))
             {
                 writer.FileSkipped += (_, e) => skipped.Add(e);
                 writer.Add(src);
                 writer.Save(dest);
             }
 
-            Assert.That(skipped, Has.Count.EqualTo(1));
-            Assert.That(skipped[0].FullName, Is.EqualTo(link));
-            using var reader = new ArchiveReader(dest);
-            Assert.That(reader.Items.Select(e => e.FullName),
-                Has.None.EndsWith("junction\\sentinel.txt"));
+            Assert.That(skipped.Select(e => e.FullName), Is.EqualTo(new[] { link }));
         }
         finally { DeleteJunction(link); }
     }
 
+    /// <summary>スキップした junction の先のファイルは、書庫に入らない。</summary>
     [Test]
-    public void RecursiveDeleteRemovesOnlyDirectoryJunction()
+    public void ASkippedJunction_DoesNotPutItsTargetIntoTheArchive()
     {
-        var src     = Get(nameof(RecursiveDeleteRemovesOnlyDirectoryJunction), "src");
-        var outside = Get(nameof(RecursiveDeleteRemovesOnlyDirectoryJunction), "outside");
-        Directory.CreateDirectory(src);
-        Directory.CreateDirectory(outside);
-        var sentinel = Path.Combine(outside, "sentinel.txt");
-        File.WriteAllText(sentinel, "sentinel");
-        var link = Path.Combine(src, "junction");
-        CreateJunction(link, outside);
+        var name = nameof(ASkippedJunction_DoesNotPutItsTargetIntoTheArchive);
+        var (src, _, link) = Layout(name);
+        var dest = Get(name, "out.zip");
+
+        try
+        {
+            using (var writer = new ArchiveWriter(Format.Zip, new CompressionOption { SkipInaccessibleFiles = true }))
+            {
+                writer.Add(src);
+                writer.Save(dest);
+            }
+
+            using var reader = new ArchiveReader(dest);
+            Assert.That(reader.Items.Select(e => e.FullName), Has.None.EndsWith(@"junction\sentinel.txt"));
+        }
+        finally { DeleteJunction(link); }
+    }
+
+    #endregion
+
+    #region Io
+
+    /// <summary>junction を含むディレクトリの再帰削除は、junction だけを消し、リンク先を消さない。</summary>
+    [Test]
+    public void ADirectoryWithAJunction_IsDeletedWithoutTouchingTheTarget()
+    {
+        var (src, outside, _) = Layout(nameof(ADirectoryWithAJunction_IsDeletedWithoutTouchingTheTarget));
 
         Io.Delete(src);
 
         Assert.That(Directory.Exists(src), Is.False);
-        Assert.That(File.Exists(sentinel), Is.True);
+        Assert.That(Sentinel(outside), Is.EqualTo("sentinel"));
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public void RecursiveTransferRejectsDirectoryJunction(bool move)
+    /// <summary>junction を含むディレクトリの再帰コピーは、IOException で拒否する。</summary>
+    [Test]
+    public void ADirectoryWithAJunction_IsRejectedByCopy()
     {
-        var name    = $"{nameof(RecursiveTransferRejectsDirectoryJunction)}-{move}";
-        var src     = Get(name, "src");
-        var outside = Get(name, "outside");
-        var dest    = Get(name, "dest");
-        Directory.CreateDirectory(src);
-        Directory.CreateDirectory(outside);
-        var sentinel = Path.Combine(outside, "sentinel.txt");
-        File.WriteAllText(sentinel, "sentinel");
-        var link = Path.Combine(src, "junction");
-        CreateJunction(link, outside);
+        var name = nameof(ADirectoryWithAJunction_IsRejectedByCopy);
+        var (src, outside, link) = Layout(name);
 
         try
         {
-            Assert.Throws<IOException>(() => {
-                if (move) Io.Move(src, dest, false);
-                else Io.Copy(src, dest, false);
-            });
-            Assert.That(File.Exists(sentinel), Is.True);
+            Assert.Throws<IOException>(() => Io.Copy(src, Get(name, "dest"), false));
+            Assert.That(Sentinel(outside), Is.EqualTo("sentinel"));
         }
         finally { DeleteJunction(link); }
     }
 
+    /// <summary>junction を含むディレクトリの再帰移動は、IOException で拒否する。</summary>
     [Test]
-    public void ExtractionRejectsExistingDirectoryJunction()
+    public void ADirectoryWithAJunction_IsRejectedByMove()
     {
-        var src     = GetSource("Sample.zip");
-        var dest    = Get(nameof(ExtractionRejectsExistingDirectoryJunction), "dest");
-        var outside = Get(nameof(ExtractionRejectsExistingDirectoryJunction), "outside");
+        var name = nameof(ADirectoryWithAJunction_IsRejectedByMove);
+        var (src, outside, link) = Layout(name);
+
+        try
+        {
+            Assert.Throws<IOException>(() => Io.Move(src, Get(name, "dest"), false));
+            Assert.That(Sentinel(outside), Is.EqualTo("sentinel"));
+        }
+        finally { DeleteJunction(link); }
+    }
+
+    #endregion
+
+    #region Extraction
+
+    /// <summary>
+    /// 展開先に、書庫のフォルダー名と同じ junction があると、展開は SevenZipException (内包は IOException) で失敗し、
+    /// junction の先には何も書き出さない。
+    /// </summary>
+    [Test]
+    public void AJunctionInTheDestination_IsRejectedByExtraction()
+    {
+        var name    = nameof(AJunctionInTheDestination_IsRejectedByExtraction);
+        var dest    = Get(name, "dest");
+        var outside = Get(name, "outside");
         Directory.CreateDirectory(dest);
         Directory.CreateDirectory(outside);
         var link = Path.Combine(dest, "Sample");
@@ -140,7 +161,8 @@ internal class ReparsePointSafetyTest : FileFixture
 
         try
         {
-            using var reader = new ArchiveReader(src);
+            using var reader = new ArchiveReader(GetSource("Sample.zip"));
+
             var error = Assert.Throws<SevenZipException>(() => reader.Save(dest));
             Assert.That(error.InnerException, Is.TypeOf<IOException>());
             Assert.That(Directory.EnumerateFileSystemEntries(outside), Is.Empty);
@@ -148,7 +170,60 @@ internal class ReparsePointSafetyTest : FileFixture
         finally { DeleteJunction(link); }
     }
 
-    private static void CreateJunction(string link, string target)
+    /// <summary>
+    /// 展開先に、書庫のファイル名と同じシンボリックリンクがあると、展開は SevenZipException (内包は IOException) で失敗する。
+    /// </summary>
+    /// <remarks>
+    /// ファイルの再解析ポイントは、シンボリックリンクでしか作れない。作成には特権
+    /// (管理者、または Windows の開発者モード) が要るため、権限が無い環境では前提不成立として中断する。
+    /// </remarks>
+    [Test]
+    public void ASymbolicLinkInTheDestination_IsRejectedByExtraction()
+    {
+        var name    = nameof(ASymbolicLinkInTheDestination_IsRejectedByExtraction);
+        var folder  = Path.Combine(Get(name, "dest"), "Sample");
+        var target  = Path.Combine(Get(name, "outside"), "target.txt");
+        Directory.CreateDirectory(folder);
+        Directory.CreateDirectory(Path.GetDirectoryName(target));
+        File.WriteAllText(target, "target");
+        var link = Path.Combine(folder, "Bar.txt");
+        try { File.CreateSymbolicLink(link, target); }
+        catch (IOException e)
+        {
+            Assume.That(false, $"シンボリックリンクを作成する特権 (管理者または開発者モード) が無い: {e.Message}");
+        }
+        using var reader = new ArchiveReader(GetSource("Sample.zip"));
+
+        var error = Assert.Throws<SevenZipException>(() => reader.Save(Get(name, "dest")));
+
+        Assert.That(error.InnerException, Is.TypeOf<IOException>());
+        Assert.That(File.ReadAllText(target), Is.EqualTo("target"));
+    }
+
+    #endregion
+
+    #region Helpers
+
+    /// <summary>
+    /// src (中に outside を指す junction を持つ) と outside (sentinel.txt を持つ) を作る。
+    /// </summary>
+    private (string Src, string Outside, string Link) Layout(string name)
+    {
+        var src     = Get(name, "src");
+        var outside = Get(name, "outside");
+        Directory.CreateDirectory(src);
+        Directory.CreateDirectory(outside);
+        File.WriteAllText(Path.Combine(outside, "sentinel.txt"), "sentinel");
+        var link = Path.Combine(src, "junction");
+        CreateJunction(link, outside);
+        return (src, outside, link);
+    }
+
+    /// <summary>outside の sentinel.txt の内容を返す。</summary>
+    private static string Sentinel(string outside) => File.ReadAllText(Path.Combine(outside, "sentinel.txt"));
+
+    /// <summary>ディレクトリ junction を作成する (mklink /J)。</summary>
+    internal static void CreateJunction(string link, string target)
     {
         var info = new ProcessStartInfo("cmd.exe")
         {
@@ -168,7 +243,8 @@ internal class ReparsePointSafetyTest : FileFixture
         if (process.ExitCode != 0) throw new IOException(process.StandardError.ReadToEnd());
     }
 
-    private static void DeleteJunction(string path)
+    /// <summary>junction 自体だけを削除する (リンク先の内容は消さない)。</summary>
+    internal static void DeleteJunction(string path)
     {
         if (Directory.Exists(path) &&
             (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
@@ -176,4 +252,6 @@ internal class ReparsePointSafetyTest : FileFixture
             Directory.Delete(path, false);
         }
     }
+
+    #endregion
 }

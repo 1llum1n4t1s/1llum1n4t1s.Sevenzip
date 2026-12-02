@@ -16,7 +16,7 @@
 //
 /* ------------------------------------------------------------------------- */
 using System;
-using System.Collections.Generic;
+using System.Collections.Concurrent;
 namespace Cube.FileSystem.SevenZip.Tests;
 
 /* ------------------------------------------------------------------------- */
@@ -41,13 +41,13 @@ internal class Counter : IProgress<Report>
     /// </summary>
     ///
     /* --------------------------------------------------------------------- */
-    public Dictionary<ProgressState, int> Results { get; } = new()
+    public ConcurrentDictionary<ProgressState, int> Results { get; } = new()
     {
-        { ProgressState.Prepare,  0 },
-        { ProgressState.Start,    0 },
-        { ProgressState.Progress, 0 },
-        { ProgressState.Success,  0 },
-        { ProgressState.Failed,   0 },
+        [ProgressState.Prepare]  = 0,
+        [ProgressState.Start]    = 0,
+        [ProgressState.Progress] = 0,
+        [ProgressState.Success]  = 0,
+        [ProgressState.Failed]   = 0,
     };
 
     #endregion
@@ -63,7 +63,7 @@ internal class Counter : IProgress<Report>
     /// </summary>
     ///
     /* --------------------------------------------------------------------- */
-    public void Report(Report value) => Results[value.State]++;
+    public void Report(Report value) => Results.AddOrUpdate(value.State, 1, (_, n) => n + 1);
 
     #endregion
 }

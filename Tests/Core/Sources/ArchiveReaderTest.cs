@@ -68,27 +68,7 @@ internal class ArchiveReaderTest : FileFixture
         using var archive = new ArchiveReader(src, password, new() { CodePage = codePage });
         archive.Save(dest);
 
-        foreach (var cmp in GetAnswer(filename))
-        {
-            var fi = FindEntity(dest, cmp.Key);
-
-            Assert.That(fi.Exists,         Is.True, cmp.Key);
-            Assert.That(fi.Length,         Is.EqualTo(cmp.Value.Length), cmp.Key);
-            Assert.That(fi.CreationTime,   Is.Not.EqualTo(DateTime.MinValue), cmp.Key);
-            Assert.That(fi.LastWriteTime,  Is.Not.EqualTo(DateTime.MinValue), cmp.Key);
-            Assert.That(fi.LastAccessTime, Is.Not.EqualTo(DateTime.MinValue), cmp.Key);
-
-            // 期待 CSV の CRC は書庫に記録された CRC (7-Zip の kpidCrc)。0 はディレクトリまたは
-            // CRC 未記録 (TAR 等) を表すため比較しない。長さが一致しても内容が壊れている
-            // 展開を検出する。LHA / LZH は書庫形式として CRC-16 を記録するため CRC-16 で比較する。
-            if (cmp.Value.Crc != 0 && !fi.IsDirectory)
-            {
-                var lha = filename.EndsWith(".lzh", StringComparison.OrdinalIgnoreCase) ||
-                          filename.EndsWith(".lha", StringComparison.OrdinalIgnoreCase);
-                var actual = lha ? Crc16(fi.FullName) : Crc32(fi.FullName);
-                Assert.That(actual, Is.EqualTo(cmp.Value.Crc), $"CRC mismatch: {cmp.Key}");
-            }
-        }
+        Assert.That(Observe(dest, filename), Is.EqualTo(Expect(filename)));
     }, $"{filename}, {password}");
 
     /* --------------------------------------------------------------------- */
@@ -105,24 +85,33 @@ internal class ArchiveReaderTest : FileFixture
     /// </remarks>
     ///
     /* --------------------------------------------------------------------- */
-    [TestCase("Sample.cab",     ExpectedResult =  3)]
-    [TestCase("Sample.chm",     ExpectedResult = 89)]
-    [TestCase("Sample.cpio",    ExpectedResult =  5)]
-    [TestCase("Sample.docx",    ExpectedResult = 13)]
-    [TestCase("Sample.exe",     ExpectedResult =  4)]
-    [TestCase("Sample.nupkg",   ExpectedResult =  5)]
-    [TestCase("Sample.pptx",    ExpectedResult = 40)]
-    [TestCase("Sample.xlsx",    ExpectedResult = 14)]
+    [TestCaseSource(nameof(LiteCases))]
     public int Extract_Lite(string filename)
     {
         var src  = GetSource(filename);
         var dest = Get(nameof(Extract_Lite), filename);
         var cnt  = new Counter();
 
-        using (var obj = new ArchiveReader(src)) obj.Test(); // Test
         using (var obj = new ArchiveReader(src)) obj.Save(dest, cnt);
 
         return cnt.Results[ProgressState.Success];
+    }
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Test_Lite
+    ///
+    /// <summary>
+    /// <see cref="TestCases"/> に含まれない <see cref="Extract_Lite"/> の
+    /// アーカイブを、展開せずにテストモードで検査できることを確認する。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    [TestCaseSource(nameof(LiteArchives))]
+    public void Test_Lite(string filename)
+    {
+        using var obj = new ArchiveReader(GetSource(filename));
+        Assert.That(() => obj.Test(), Throws.Nothing);
     }
 
     /* --------------------------------------------------------------------- */
@@ -188,25 +177,20 @@ internal class ArchiveReaderTest : FileFixture
             archive.Save(dest);
         }
 
-        // destDir 外 (親ディレクトリ以上) に新規・変更エントリが無いこと
+        // 漏洩の有無を 1 つの値へまとめて比べる。
+        //   Outside     … destDir 外 (親ディレクトリ以上) に作られた・変更されたエントリ
+        //   Escaped     … 書庫の生エントリ名が指す漏洩先が作られた・変更されたか
+        //   NotInside   … destDir 配下に収まっていない展開済みファイル
+        //   GoodKept    … 既知の良性ファイル good.txt が名前変更なく残っているか
         var outsideAfter = SnapshotOutside(Results, destFull);
-        Assert.That(outsideAfter.Except(outsideBefore), Is.Empty,
-            $"Entries created or modified outside destDir for {filename}");
-        Assert.That(Stat(escaped), Is.EqualTo(escapedBefore),
-            $"Zip-slip target was created or modified: {escaped}");
+        var files = Io.GetFiles(dest, "*", SearchOption.AllDirectories);
 
-        // 全てのエントリが destDir 配下に収まっていること (zip-slip 防止の本質的検証)
-        var files    = Io.GetFiles(dest, "*", SearchOption.AllDirectories).ToList();
-        Assert.That(files, Is.Not.Empty, $"No files extracted for {filename}");
-        foreach (var entry in files)
-        {
-            Assert.That(Path.GetFullPath(entry), Does.StartWith(destFull),
-                $"Entry escaped destDir: {entry}");
-        }
-
-        // 既知の良性ファイル good.txt は名前変更なく残っているはず
-        Assert.That(new Entity(Io.Combine(dest, "good.txt")).Exists, Is.True,
-            "good.txt should be preserved");
+        Assert.That(new Leak(
+            string.Join("\n", outsideAfter.Except(outsideBefore)),
+            Stat(escaped) != escapedBefore,
+            string.Join("\n", files.Where(e => !Path.GetFullPath(e).StartsWith(destFull, StringComparison.Ordinal))),
+            new Entity(Io.Combine(dest, "good.txt")).Exists
+        ), Is.EqualTo(new Leak(string.Empty, false, string.Empty, true)));
     }
 
     /* --------------------------------------------------------------------- */
@@ -234,14 +218,19 @@ internal class ArchiveReaderTest : FileFixture
         using var archive = new ArchiveReader(src, "", new() { CodePage = CodePage.Japanese });
         archive.Save(dest);
 
-        foreach (var cmp in GetAnswer("SampleUnixSjis.zip"))
-        {
-            var fi = FindEntity(dest, cmp.Key);
-            Assert.That(fi.Exists, Is.True, cmp.Key);
-            Assert.That(fi.Length, Is.EqualTo(cmp.Value.Length), cmp.Key);
-        }
+        Assert.That(Observe(dest, "SampleUnixSjis.zip"), Is.EqualTo(Expect("SampleUnixSjis.zip")));
     }
 
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Extract_WithCodePage
+    ///
+    /// <summary>
+    /// ArchiveWriter と同じ <see cref="CodePage"/> で作成した ZIP を展開すると、
+    /// 日本語のエントリ名がそのまま復元されることを確認する。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
     [TestCase(CodePage.Utf8)]
     [TestCase(CodePage.Japanese)]
     public void Extract_WithCodePage(CodePage cp)
@@ -260,27 +249,29 @@ internal class ArchiveReaderTest : FileFixture
             writer.Save(zip);
         }
 
-        // Reader 側で CodePage を指定して開く
-        using var reader = new ArchiveReader(zip, "", new() { CodePage = cp });
-        Assert.That(reader.Items.Count, Is.GreaterThan(0));
-        Assert.That(reader.Items[0].FullName, Does.Contain("日本語"));
-        reader.Save(dest);
+        // Reader 側で CodePage を指定して開き、展開された名前を確認する
+        using (var reader = new ArchiveReader(zip, "", new() { CodePage = cp })) reader.Save(dest);
+
+        Assert.That(Directory.EnumerateFileSystemEntries(dest, "*", SearchOption.AllDirectories)
+                             .Select(e => Path.GetRelativePath(dest, e)),
+            Is.EqualTo(new[] { name }));
     }
 
     /* --------------------------------------------------------------------- */
     ///
-    /// Items_ExplicitCodePage_OverridesHostCodePage
+    /// Items_ExplicitCodePage_ReadsExpectedNames
     ///
     /// <summary>
-    /// UTF-8 フラグ (bit11) の立っていないアーカイブについて、明示指定した
-    /// <see cref="CodePage"/> がエントリ名のデコードを支配していることを確認する。
+    /// UTF-8 フラグ (bit11) の立っていないアーカイブについて、正しい
+    /// <see cref="CodePage"/> を明示するとエントリ名が期待値の全体と一致することを確認する。
     /// </summary>
     ///
     /// <remarks>
     /// <para>
-    /// これは「ロケール非依存になったこと」の機械的な根拠となる回帰テストである。
-    /// 正しい CodePage で期待名が得られ、かつ<b>誤った CodePage では得られない</b>ことを
-    /// 両方確認することで、デコードが OS の非 Unicode プログラム用コードページではなく
+    /// これは「ロケール非依存になったこと」の機械的な根拠となる回帰テストの片方である。
+    /// 正しい CodePage で期待名が得られること (本テスト) と、<b>誤った CodePage では
+    /// 得られない</b>こと (<see cref="Items_WrongCodePage_DoesNotReadExpectedNames"/>) の
+    /// 両方を確認することで、デコードが OS の非 Unicode プログラム用コードページではなく
     /// 指定値によって決まっていると言える (指定が無視されていれば、どちらの指定でも
     /// ホストのコードページに従った同一の結果になるはずである)。
     /// </para>
@@ -292,31 +283,27 @@ internal class ArchiveReaderTest : FileFixture
     /// </remarks>
     ///
     /* --------------------------------------------------------------------- */
-    [TestCase("SampleComma.zip", CodePage.Japanese, CodePage.Utf8,     "カンマ")]
-    [TestCase("SampleKanji.zip", CodePage.Japanese, CodePage.Utf8,     "似.txt")]
-    [TestCase("SampleMac.zip",   CodePage.Utf8,     CodePage.Japanese, "名称未設定フォルダ")]
-    public void Items_ExplicitCodePage_OverridesHostCodePage(
-        string filename, CodePage correct, CodePage wrong, string expected)
-    {
-        var src = GetSource(filename);
+    [TestCase("SampleComma.zip", CodePage.Japanese)]
+    [TestCase("SampleKanji.zip", CodePage.Japanese)]
+    [TestCase("SampleMac.zip",   CodePage.Utf8)]
+    public void Items_ExplicitCodePage_ReadsExpectedNames(string filename, CodePage correct) =>
+        Assert.That(ItemNames(GetSource(filename), correct), Is.EqualTo(AnswerNames(filename)));
 
-        // 正しい CodePage では期待名が得られる（NFD 格納の SampleMac に備えて正規化して比較）
-        using (var reader = new ArchiveReader(src, "", new() { CodePage = correct }))
-        {
-            var names = reader.Items.Select(e => e.FullName.Normalize(NormalizationForm.FormC));
-            Assert.That(names.Any(e => e.Contains(expected)), Is.True,
-                $"{filename}: CodePage.{correct} で '{expected}' が得られること");
-        }
-
-        // 誤った CodePage では得られない = 指定が実際にデコードを制御している
-        using (var reader = new ArchiveReader(src, "", new() { CodePage = wrong }))
-        {
-            var names = reader.Items.Select(e => e.FullName.Normalize(NormalizationForm.FormC));
-            Assert.That(names.Any(e => e.Contains(expected)), Is.False,
-                $"{filename}: CodePage.{wrong} では '{expected}' が得られないこと " +
-                "(得られる場合は CodePage 指定が無視されており、ホストのロケール依存が残る)");
-        }
-    }
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Items_WrongCodePage_DoesNotReadExpectedNames
+    ///
+    /// <summary>
+    /// 誤った <see cref="CodePage"/> を明示すると期待名が得られないことを確認する。
+    /// 得られる場合は CodePage 指定が無視されており、ホストのロケール依存が残っている。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    [TestCase("SampleComma.zip", CodePage.Utf8)]
+    [TestCase("SampleKanji.zip", CodePage.Utf8)]
+    [TestCase("SampleMac.zip",   CodePage.Japanese)]
+    public void Items_WrongCodePage_DoesNotReadExpectedNames(string filename, CodePage wrong) =>
+        Assert.That(ItemNames(GetSource(filename), wrong), Is.Not.EqualTo(AnswerNames(filename)));
 
     #endregion
 
@@ -394,6 +381,42 @@ internal class ArchiveReaderTest : FileFixture
         }
     }
 
+    /* --------------------------------------------------------------------- */
+    ///
+    /// LiteCases
+    ///
+    /// <summary>
+    /// Gets the archives of <see cref="Extract_Lite"/> with the number of
+    /// extracted files.
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    public static IEnumerable<TestCaseData> LiteCases => s_lite
+        .Select(e => new TestCaseData(e.Name).Returns(e.Count));
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// LiteArchives
+    ///
+    /// <summary>
+    /// Gets the archive names of <see cref="LiteCases"/>.
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    public static IEnumerable<string> LiteArchives => s_lite.Select(e => e.Name);
+
+    private static readonly (string Name, int Count)[] s_lite =
+    [
+        ("Sample.cab",   3),
+        ("Sample.chm",  89),
+        ("Sample.cpio",  5),
+        ("Sample.docx", 13),
+        ("Sample.exe",   4),
+        ("Sample.nupkg", 5),
+        ("Sample.pptx", 40),
+        ("Sample.xlsx", 14),
+    ];
+
     #endregion
 
     #region Others
@@ -412,6 +435,110 @@ internal class ArchiveReaderTest : FileFixture
         public long Length { get; set; }
         public uint Crc { get; set; }
     }
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Extracted
+    ///
+    /// <summary>
+    /// 展開されたエントリ 1 件の、期待値と比較する観測値。存在しないエントリは
+    /// 長さ -1・日時なしで表す。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    private sealed record Extracted(string Name, long Length, uint Crc, bool Stamped);
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Leak
+    ///
+    /// <summary>
+    /// zip-slip の漏洩の有無をまとめた観測値。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    private sealed record Leak(string Outside, bool Escaped, string NotInside, bool GoodKept);
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Expect
+    ///
+    /// <summary>
+    /// 期待 CSV から、全エントリが日時を持って展開された場合の期待値を作成する。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    private IList<Extracted> Expect(string filename) => GetAnswer(filename)
+        .Select(e => new Extracted(e.Key, e.Value.Length, e.Value.Crc, true))
+        .ToList();
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Observe
+    ///
+    /// <summary>
+    /// 期待 CSV の各エントリについて、展開結果の長さ・CRC・日時の有無を観測する。
+    /// </summary>
+    ///
+    /// <remarks>
+    /// 期待 CSV の CRC は書庫に記録された CRC (7-Zip の kpidCrc)。0 はディレクトリまたは
+    /// CRC 未記録 (TAR 等) を表すため比較せず、期待値をそのまま返す。長さが一致しても
+    /// 内容が壊れている展開を検出する。LHA / LZH は書庫形式として CRC-16 を記録するため
+    /// CRC-16 で比較する。
+    /// </remarks>
+    ///
+    /* --------------------------------------------------------------------- */
+    private IList<Extracted> Observe(string dest, string filename) => GetAnswer(filename).Select(cmp =>
+    {
+        var fi = FindEntity(dest, cmp.Key);
+        if (!fi.Exists) return new Extracted(cmp.Key, -1, 0, false);
+
+        var crc = cmp.Value.Crc;
+        if (crc != 0 && !fi.IsDirectory)
+        {
+            var lha = filename.EndsWith(".lzh", StringComparison.OrdinalIgnoreCase) ||
+                      filename.EndsWith(".lha", StringComparison.OrdinalIgnoreCase);
+            crc = lha ? Crc16(fi.FullName) : Crc32(fi.FullName);
+        }
+
+        var stamped = fi.CreationTime != DateTime.MinValue &&
+                      fi.LastWriteTime != DateTime.MinValue &&
+                      fi.LastAccessTime != DateTime.MinValue;
+        return new Extracted(cmp.Key, fi.Length, crc, stamped);
+    }).ToList();
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// ItemNames
+    ///
+    /// <summary>
+    /// 指定した <see cref="CodePage"/> で開いた書庫のエントリ名を、NFC へ正規化して
+    /// 昇順で返す (NFD 格納の SampleMac に備える)。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    private static IList<string> ItemNames(string src, CodePage codePage)
+    {
+        using var reader = new ArchiveReader(src, "", new() { CodePage = codePage });
+        return reader.Items
+                     .Select(e => e.FullName.Normalize(NormalizationForm.FormC))
+                     .Order(StringComparer.Ordinal)
+                     .ToList();
+    }
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// AnswerNames
+    ///
+    /// <summary>
+    /// 期待 CSV のエントリ名を、NFC へ正規化して昇順で返す。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    private IList<string> AnswerNames(string filename) => GetAnswer(filename).Keys
+        .Select(e => e.Normalize(NormalizationForm.FormC))
+        .Order(StringComparer.Ordinal)
+        .ToList();
 
     /* --------------------------------------------------------------------- */
     ///

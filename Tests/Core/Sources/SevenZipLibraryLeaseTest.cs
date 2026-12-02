@@ -33,66 +33,62 @@ namespace Cube.FileSystem.SevenZip.Tests;
 class SevenZipLibraryLeaseTest
 {
     /// <summary>
-    /// Lease.Dispose が冪等であることを確認する。
+    /// 同じ Lease を 2 回 Dispose しても、借用中の別の Lease で作った COM オブジェクトは使える。
     /// </summary>
     /// <remarks>
-    /// 二重 Dispose でカウントが余分に減ると、まだ借用中の別インスタンスの
-    /// 使用中に DLL がアンロードされる。lease2 が生きたまま COM オブジェクトを
-    /// 生成できることで、カウントが壊れていないことを検証する。
+    /// 二重 Dispose でカウントが余分に減ると、まだ借用中の別インスタンスの使用中に DLL がアンロードされる。
+    /// 生きた COM オブジェクトだけが、空の書庫としてアイテム数 0 を返す。
     /// </remarks>
     [Test]
-    public void Dispose_Twice_IsIdempotent()
+    public void Dispose_Twice_KeepsTheOtherLeaseUsable()
     {
         var lease1 = SevenZipLibrary.Acquire();
         using var lease2 = SevenZipLibrary.Acquire();
 
         lease1.Dispose();
-        lease1.Dispose(); // 2 回目以降は何も起こらない (旧実装ではここでカウントが 0 になる)
+        lease1.Dispose();
 
-        // lease2 の借用が生きているので DLL はロードされたままで COM 生成に成功する
-        var archive = lease2.GetInArchive(Format.Zip);
-        Assert.That(archive, Is.Not.Null);
-        lease2.ReleaseComWrapper(archive);
+        Assert.That(CountItemsOfANewArchive(lease2), Is.EqualTo(0u));
     }
 
-    /// <summary>
-    /// 返却済みの Lease を使うと ObjectDisposedException が送出されることを確認する。
-    /// </summary>
+    /// <summary>返却済みの Lease で COM オブジェクトを作ろうとすると、ObjectDisposedException になる。</summary>
     [Test]
-    public void GetInArchive_AfterDispose_Throws()
+    public void GetInArchive_AfterDispose_ThrowsObjectDisposedException()
     {
         var lease = SevenZipLibrary.Acquire();
         lease.Dispose();
+
         Assert.That(() => lease.GetInArchive(Format.Zip), Throws.TypeOf<ObjectDisposedException>());
     }
 
     /// <summary>
-    /// finalizer 経路の返却で世代が差し替わった後、旧世代の Lease を返却しても
-    /// 新世代の参照カウントに影響しないことを確認する。
+    /// finalizer 経路の返却で世代が差し替わった後に、旧世代の Lease を Dispose しても、新世代の Lease は使える。
     /// </summary>
     /// <remarks>
-    /// 旧実装ではカウントが static だったため、old2 の返却が new1 のカウントを減らし、
+    /// 旧実装ではカウントが static だったため、旧世代の返却が新世代のカウントを減らし、
     /// 使用中の新世代が共有インスタンスから外れて解放責任者を失っていた。
     /// </remarks>
     [Test]
-    public void ReleaseFromFinalizer_DoesNotAffectNextGeneration()
+    public void ReleaseFromFinalizer_ThenDisposingTheOldLeases_KeepsTheNextGenerationUsable()
     {
-        // 旧世代を 2 つ借用し、片方を finalizer 経路で返却して世代を退役させる
         var old1 = SevenZipLibrary.Acquire();
         var old2 = SevenZipLibrary.Acquire();
         old1.ReleaseFromFinalizer();
-        old2.ReleaseFromFinalizer(); // ここで旧世代のカウントが 0 → _shared から切り離される
-
-        // 新世代を借用する
+        old2.ReleaseFromFinalizer();
         using var new1 = SevenZipLibrary.Acquire();
 
-        // 旧世代の残り借用を今さら返却しても (二重返却は冪等なので実質 no-op)、
-        // 新世代のカウントは減らない
         old1.Dispose();
         old2.Dispose();
 
-        var archive = new1.GetInArchive(Format.Zip);
-        Assert.That(archive, Is.Not.Null);
-        new1.ReleaseComWrapper(archive);
+        Assert.That(CountItemsOfANewArchive(new1), Is.EqualTo(0u));
+    }
+
+    /// <summary>Lease から Zip の COM オブジェクトを作り、開く前のアイテム数を返す。</summary>
+    private static uint CountItemsOfANewArchive(SevenZipLibrary.Lease lease)
+    {
+        var archive = lease.GetInArchive(Format.Zip);
+        var count = archive.GetNumberOfItems();
+        lease.ReleaseComWrapper(archive);
+        return count;
     }
 }

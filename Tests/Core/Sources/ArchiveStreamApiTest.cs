@@ -34,49 +34,48 @@ namespace Cube.FileSystem.SevenZip.Tests;
 /// オプション群の回帰テスト。
 /// </summary>
 ///
+/// <remarks>
+/// FormatFactory.From(Stream) の判定は FormatFactoryRegressionTest が、
+/// IncludeEmptyDirectories = false の除外は ArchiveWriterExTest が検証する。
+/// </remarks>
+///
 /* ------------------------------------------------------------------------- */
 [TestFixture]
 internal class ArchiveStreamApiTest : FileFixture
 {
-    /* --------------------------------------------------------------------- */
-    ///
-    /// Reader_Stream_OpenExistingZip
-    ///
-    /// <summary>
-    /// 既存 ZIP を Stream 経由で開いて、path 版と同じエントリが列挙されること。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    #region Reader
+
+    /// <summary>Stream 経由で開いた ZIP は、Format.Zip と判定される。</summary>
     [Test]
-    public void Reader_Stream_OpenExistingZip()
+    public void Reader_Stream_OpenExistingZip_DetectsTheFormat()
     {
-        var src = GetSource("Sample.zip");
+        using var stream = File.OpenRead(GetSource("Sample.zip"));
+        using var reader = new ArchiveReader(stream);
 
-        List<string> pathNames;
-        using (var r0 = new ArchiveReader(src))
-        {
-            pathNames = r0.Items.Select(e => e.FullName).OrderBy(x => x).ToList();
-        }
-
-        using var fs = File.OpenRead(src);
-        using var r1 = new ArchiveReader(fs);
-        var streamNames = r1.Items.Select(e => e.FullName).OrderBy(x => x).ToList();
-
-        Assert.That(r1.Format, Is.EqualTo(Format.Zip));
-        Assert.That(streamNames, Is.EqualTo(pathNames));
-        Assert.That(r1.Source, Is.Empty, "Stream 版では Source は空文字");
+        Assert.That(reader.Format, Is.EqualTo(Format.Zip));
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// Reader_ExtractSingleEntryToStream
-    ///
-    /// <summary>
-    /// Extract(index, Stream) で単一エントリをメモリに展開し、
-    /// path 版で展開したファイルと同じバイト列になること。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    /// <summary>Stream 経由で開いた ZIP は、path 版と同じエントリが列挙される。</summary>
+    [Test]
+    public void Reader_Stream_OpenExistingZip_ListsTheSameEntries()
+    {
+        using var stream = File.OpenRead(GetSource("Sample.zip"));
+        using var reader = new ArchiveReader(stream);
+
+        Assert.That(reader.Items.Select(e => e.FullName), Is.EqualTo(SampleZipNames));
+    }
+
+    /// <summary>Stream 版の ArchiveReader は、Source が空文字になる。</summary>
+    [Test]
+    public void Reader_Stream_OpenExistingZip_HasAnEmptySource()
+    {
+        using var stream = File.OpenRead(GetSource("Sample.zip"));
+        using var reader = new ArchiveReader(stream);
+
+        Assert.That(reader.Source, Is.Empty);
+    }
+
+    /// <summary>Extract(index, Stream) は、path 版で展開したファイルと同じバイト列をメモリへ展開する。</summary>
     [Test]
     public void Reader_ExtractSingleEntryToStream()
     {
@@ -84,88 +83,17 @@ internal class ArchiveStreamApiTest : FileFixture
         var dest = Get(nameof(Reader_ExtractSingleEntryToStream));
 
         // path 版で全展開した結果を期待値とする
-        using (var r0 = new ArchiveReader(src))
-        {
-            r0.Save(dest);
-        }
+        using (var expectedReader = new ArchiveReader(src)) expectedReader.Save(dest);
 
-        // Stream 版で特定のファイルエントリだけを展開する
         using var archive = new ArchiveReader(src);
-        var target = archive.Items.FirstOrDefault(e => !e.IsDirectory);
-        Assert.That(target, Is.Not.Null);
-
+        var target = archive.Items.First(e => !e.IsDirectory);
         using var output = new MemoryStream();
         archive.Extract(target.Index, output);
 
-        var expected = File.ReadAllBytes(Io.Combine(dest, target.FullName));
-        Assert.That(output.ToArray(), Is.EqualTo(expected));
+        Assert.That(output.ToArray(), Is.EqualTo(File.ReadAllBytes(Io.Combine(dest, target.FullName))));
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// Writer_Save_ToStream_Roundtrip
-    ///
-    /// <summary>
-    /// ArchiveWriter.Save(Stream) で MemoryStream に ZIP を書き出し、
-    /// 同じストリームから ArchiveReader(Stream) で読み直せること。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
-    [Test]
-    public void Writer_Save_ToStream_Roundtrip()
-    {
-        var src = GetSource("Sample.txt");
-
-        using var buffer = new MemoryStream();
-        using (var w = new ArchiveWriter(Format.Zip))
-        {
-            w.Add(src);
-            w.Save(buffer);
-        }
-
-        buffer.Position = 0;
-        using var r = new ArchiveReader(buffer);
-        Assert.That(r.Format, Is.EqualTo(Format.Zip));
-        Assert.That(r.Items.Count, Is.EqualTo(1));
-        Assert.That(r.Items[0].FullName, Is.EqualTo(Io.GetFileName(src)));
-    }
-
-    [Test]
-    public void Writer_Save_ToStream_UnsupportedOptionsThrow()
-    {
-        using var buffer = new MemoryStream();
-        using var volumeWriter = new ArchiveWriter(Format.Zip,
-            new CompressionOption { VolumeSize = 1024 });
-        using var atomicWriter = new ArchiveWriter(Format.Zip,
-            new CompressionOption { AtomicSave = true });
-
-        Assert.That(() => volumeWriter.Save(buffer), Throws.TypeOf<NotSupportedException>());
-        Assert.That(() => atomicWriter.Save(buffer), Throws.TypeOf<NotSupportedException>());
-    }
-
-    [Test]
-    public void Writer_Save_ToStream_FlushFailurePropagates()
-    {
-        using var buffer = new ThrowingFlushStream();
-        using var writer = new ArchiveWriter(Format.Zip,
-            new CompressionOption { FlushToDisk = true });
-
-        Assert.That(() => writer.Save(buffer),
-            Throws.TypeOf<IOException>().With.Message.EqualTo("flush failed"));
-    }
-
-    [Test]
-    public void Writer_Save_ToStream_WriteFailurePreservesOriginalException()
-    {
-        using var output = new ThrowingWriteStream();
-        using var writer = new ArchiveWriter(Format.Zip);
-        writer.Add(GetSource("Sample.txt"));
-
-        var error = Assert.Throws<SevenZipException>(() => writer.Save(output));
-        Assert.That(error.InnerException, Is.TypeOf<IOException>());
-        Assert.That(error.InnerException?.Message, Is.EqualTo("write failed"));
-    }
-
+    /// <summary>Stream の読み取りが失敗すると、元の例外が SevenZipException の InnerException に残る。</summary>
     [Test]
     public void Reader_Stream_ReadFailurePreservesOriginalException()
     {
@@ -173,13 +101,13 @@ internal class ArchiveStreamApiTest : FileFixture
 
         var error = Assert.Throws<SevenZipException>(() =>
         {
-            using var _ = new ArchiveReader(Format.Zip, input, (IQuery<string>)null,
-                new ArchiveOption());
+            using var _ = new ArchiveReader(Format.Zip, input, (IQuery<string>)null, new ArchiveOption());
         });
-        Assert.That(error.InnerException, Is.TypeOf<IOException>());
-        Assert.That(error.InnerException?.Message, Is.EqualTo("read failed"));
+
+        Assert.That(error.InnerException, Is.TypeOf<IOException>().And.Message.EqualTo("read failed"));
     }
 
+    /// <summary>展開先 Stream の書き込みが失敗すると、元の例外が SevenZipException の InnerException に残る。</summary>
     [Test]
     public void Reader_ExtractToStream_WriteFailurePreservesOriginalException()
     {
@@ -188,152 +116,184 @@ internal class ArchiveStreamApiTest : FileFixture
         var index = reader.Items.First(e => !e.IsDirectory).Index;
 
         var error = Assert.Throws<SevenZipException>(() => reader.Extract(index, output));
-        Assert.That(error.InnerException, Is.TypeOf<IOException>());
-        Assert.That(error.InnerException?.Message, Is.EqualTo("write failed"));
+
+        Assert.That(error.InnerException, Is.TypeOf<IOException>().And.Message.EqualTo("write failed"));
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// Writer_AddStream_RoundTrip
-    ///
-    /// <summary>
-    /// Add(Stream, name) で仮想エントリを追加した ZIP をメモリ上で構築し、
-    /// 読み直して内容が一致すること。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    #endregion
+
+    #region Save(Stream)
+
+    /// <summary>Save(Stream) で書き出した ZIP は、同じストリームから読み直せる。</summary>
+    [Test]
+    public void Writer_Save_ToStream_Roundtrip()
+    {
+        using var buffer = new MemoryStream();
+        using (var writer = new ArchiveWriter(Format.Zip))
+        {
+            writer.Add(GetSource("Sample.txt"));
+            writer.Save(buffer);
+        }
+
+        buffer.Position = 0;
+        using var reader = new ArchiveReader(buffer);
+        Assert.That(reader.Items.Select(e => e.FullName), Is.EqualTo(new[] { "Sample.txt" }));
+    }
+
+    /// <summary>Save(Stream) に VolumeSize を指定すると、NotSupportedException で拒否される。</summary>
+    [Test]
+    public void Writer_Save_ToStream_VolumeSizeIsNotSupported()
+    {
+        using var buffer = new MemoryStream();
+        using var writer = new ArchiveWriter(Format.Zip, new CompressionOption { VolumeSize = 1024 });
+
+        Assert.That(() => writer.Save(buffer), Throws.TypeOf<NotSupportedException>()
+            .With.Message.EqualTo("VolumeSize is not supported for Stream output."));
+    }
+
+    /// <summary>Save(Stream) に AtomicSave を指定すると、NotSupportedException で拒否される。</summary>
+    [Test]
+    public void Writer_Save_ToStream_AtomicSaveIsNotSupported()
+    {
+        using var buffer = new MemoryStream();
+        using var writer = new ArchiveWriter(Format.Zip, new CompressionOption { AtomicSave = true });
+
+        Assert.That(() => writer.Save(buffer), Throws.TypeOf<NotSupportedException>()
+            .With.Message.EqualTo("AtomicSave is not supported for Stream output."));
+    }
+
+    /// <summary>FlushToDisk の Flush が失敗すると、その例外が呼び出し元へ伝わる。</summary>
+    [Test]
+    public void Writer_Save_ToStream_FlushFailurePropagates()
+    {
+        using var buffer = new ThrowingFlushStream();
+        using var writer = new ArchiveWriter(Format.Zip, new CompressionOption { FlushToDisk = true });
+
+        Assert.That(() => writer.Save(buffer),
+            Throws.TypeOf<IOException>().With.Message.EqualTo("flush failed"));
+    }
+
+    /// <summary>書き込みが失敗すると、元の例外が SevenZipException の InnerException に残る。</summary>
+    [Test]
+    public void Writer_Save_ToStream_WriteFailurePreservesOriginalException()
+    {
+        using var output = new ThrowingWriteStream();
+        using var writer = new ArchiveWriter(Format.Zip);
+        writer.Add(GetSource("Sample.txt"));
+
+        var error = Assert.Throws<SevenZipException>(() => writer.Save(output));
+
+        Assert.That(error.InnerException, Is.TypeOf<IOException>().And.Message.EqualTo("write failed"));
+    }
+
+    /// <summary>Add(Stream, name) で追加した仮想エントリは、読み直すと同じ内容になる。</summary>
     [Test]
     public void Writer_AddStream_RoundTrip()
     {
         var payload = Encoding.UTF8.GetBytes("hello stream entry");
         using var buffer = new MemoryStream();
-        using (var w = new ArchiveWriter(Format.Zip))
-        using (var src = new MemoryStream(payload))
+        using (var writer = new ArchiveWriter(Format.Zip))
+        using (var source = new MemoryStream(payload))
         {
-            w.Add(src, "virtual/file.txt");
-            w.Save(buffer);
+            writer.Add(source, "virtual/file.txt");
+            writer.Save(buffer);
         }
 
         buffer.Position = 0;
-        using var r = new ArchiveReader(buffer);
-        var entry = r.Items.First(e => !e.IsDirectory);
-
+        using var reader = new ArchiveReader(buffer);
         using var extracted = new MemoryStream();
-        r.Extract(entry.Index, extracted);
+        reader.Extract(reader.Items.First(e => !e.IsDirectory).Index, extracted);
+
         Assert.That(extracted.ToArray(), Is.EqualTo(payload));
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// Writer_Update_Stream_RemoveAndAdd
-    ///
-    /// <summary>
-    /// Update(Stream, Stream) で既存アーカイブから 1 エントリ削除 + 新規 1 件追加し、
-    /// 結果が期待通りになること。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    #endregion
+
+    #region Update(Stream)
+
+    /// <summary>Update(Stream, Stream) は、1 エントリを削除して 1 件を追加した結果を書き出す。</summary>
     [Test]
     public void Writer_Update_Stream_RemoveAndAdd()
     {
-        var src = GetSource("Sample.zip");
-
-        using var inBuffer = new MemoryStream();
-        using (var fs = File.OpenRead(src)) fs.CopyTo(inBuffer);
-        inBuffer.Position = 0;
-
-        // 元 ZIP のエントリ一覧を取得
-        string firstName;
-        using (var r0 = new ArchiveReader(new MemoryStream(inBuffer.ToArray())))
+        using var input = new MemoryStream(File.ReadAllBytes(GetSource("Sample.zip")));
+        using var output = new MemoryStream();
+        using (var writer = new ArchiveWriter(Format.Zip))
+        using (var added = new MemoryStream(Encoding.UTF8.GetBytes("new entry content")))
         {
-            firstName = r0.Items.First(e => !e.IsDirectory).FullName;
+            writer.Add(added, "new_stream_entry.txt");
+            writer.Remove(@"Sample\Bar.txt");
+            writer.Update(input, output);
         }
 
-        using var outBuffer = new MemoryStream();
-        var payload = Encoding.UTF8.GetBytes("new entry content");
-        using (var w = new ArchiveWriter(Format.Zip))
-        using (var mem = new MemoryStream(payload))
-        {
-            w.Add(mem, "new_stream_entry.txt");
-            w.Remove(firstName);
-            inBuffer.Position = 0;
-            w.Update(inBuffer, outBuffer);
-        }
-
-        outBuffer.Position = 0;
-        using var r = new ArchiveReader(outBuffer);
-        var names = r.Items.Select(e => e.FullName).ToList();
-        Assert.That(names, Does.Contain("new_stream_entry.txt"));
-        Assert.That(names, Does.Not.Contain(firstName));
+        output.Position = 0;
+        using var reader = new ArchiveReader(output);
+        Assert.That(reader.Items.Select(e => e.FullName), Is.EquivalentTo(
+            new[] { "Sample", @"Sample\Bas.txt", @"Sample\Foo.txt", "new_stream_entry.txt" }));
     }
 
-    [TestCase(false, false)]
-    [TestCase(true, true)]
-    public void Writer_Update_SameStream_FirstWriteFailureHonorsDestructiveOption(
-        bool allowDestructive, bool expectEmpty)
+    /// <summary>同じ Stream への Update で最初の書き込みが失敗すると、その例外が呼び出し元へ伝わる。</summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Writer_Update_SameStream_FirstWriteFailurePropagates(bool allowDestructive)
     {
-        var original = File.ReadAllBytes(GetSource("Sample.zip"));
-        using var stream = new ThrowingWriteStream(original);
+        using var stream = new ThrowingWriteStream(File.ReadAllBytes(GetSource("Sample.zip")));
         using var writer = new ArchiveWriter(Format.Zip);
 
         Assert.That(() => writer.Update(stream, stream, renameMap: null,
             allowDestructiveOnWritebackFailure: allowDestructive),
             Throws.TypeOf<IOException>().With.Message.EqualTo("write failed"));
-        Assert.That(stream.ToArray(), expectEmpty ? Is.Empty : Is.EqualTo(original));
     }
 
+    /// <summary>破壊的な書き戻しを許可しないと、最初の書き込みが失敗しても元のバイト列が残る。</summary>
+    [Test]
+    public void Writer_Update_SameStream_FirstWriteFailureKeepsTheOriginalBytes()
+    {
+        var original = File.ReadAllBytes(GetSource("Sample.zip"));
+        using var stream = new ThrowingWriteStream(original);
+        using var writer = new ArchiveWriter(Format.Zip);
+
+        Assert.Catch<IOException>(() => writer.Update(stream, stream, renameMap: null,
+            allowDestructiveOnWritebackFailure: false));
+
+        Assert.That(stream.ToArray(), Is.EqualTo(original));
+    }
+
+    /// <summary>破壊的な書き戻しを許可すると、最初の書き込みが失敗したストリームは空になる。</summary>
+    [Test]
+    public void Writer_Update_SameStream_FirstWriteFailureEmptiesTheStreamWhenDestructive()
+    {
+        using var stream = new ThrowingWriteStream(File.ReadAllBytes(GetSource("Sample.zip")));
+        using var writer = new ArchiveWriter(Format.Zip);
+
+        Assert.Catch<IOException>(() => writer.Update(stream, stream, renameMap: null,
+            allowDestructiveOnWritebackFailure: true));
+
+        Assert.That(stream.ToArray(), Is.Empty);
+    }
+
+    /// <summary>同じ Stream への Update は、変更が無ければ元と同じエントリを書き戻す。</summary>
     [Test]
     public void Writer_Update_SameStream_RoundTrip()
     {
-        using var stream = new MemoryStream();
-        using (var source = File.OpenRead(GetSource("Sample.zip"))) source.CopyTo(stream);
-        stream.Position = 0L;
+        using var stream = new MemoryStream(File.ReadAllBytes(GetSource("Sample.zip")));
 
         using (var writer = new ArchiveWriter(Format.Zip)) writer.Update(stream, stream);
 
         stream.Position = 0L;
         using var reader = new ArchiveReader(stream);
-        Assert.That(reader.Items.Count, Is.GreaterThan(0));
+        Assert.That(reader.Items.Select(e => e.FullName), Is.EqualTo(SampleZipNames));
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// Format_FromStream
-    ///
-    /// <summary>
-    /// FormatFactory.From(Stream) で各フォーマットが自動判定されること。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
-    [TestCase("Sample.zip", Format.Zip)]
-    [TestCase("Sample.tar.gz", Format.GZip)]
-    [TestCase("Sample.tar", Format.Tar)]
-    [TestCase("Sample.rar5", Format.Rar5)]
-    public void Format_FromStream(string filename, Format expected)
-    {
-        using var fs = File.OpenRead(GetSource(filename));
-        Assert.That(FormatFactory.From(fs), Is.EqualTo(expected));
-        // ストリーム位置が元に戻っていることを確認
-        Assert.That(fs.Position, Is.EqualTo(0));
-    }
+    #endregion
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// CompressionOption_CustomParameters
-    ///
-    /// <summary>
-    /// CustomParameters で <c>cu=on</c> (UTF-8 強制) / <c>mt=1</c> を指定しても
-    /// 正常に ZIP が作成できること。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    #region Options
+
+    /// <summary>CustomParameters (cu=on, mt=1) を指定しても、ZIP が作成できる。</summary>
     [Test]
     public void CompressionOption_CustomParameters()
     {
-        var src  = GetSource("Sample.txt");
         var dest = Get(nameof(CompressionOption_CustomParameters), "out.zip");
-
-        var opt = new CompressionOption
+        var option = new CompressionOption
         {
             CustomParameters = new Dictionary<string, string>
             {
@@ -341,153 +301,118 @@ internal class ArchiveStreamApiTest : FileFixture
                 { "mt", "1" },
             }
         };
-        using (var w = new ArchiveWriter(Format.Zip, opt))
+
+        using (var writer = new ArchiveWriter(Format.Zip, option))
         {
-            w.Add(src);
-            w.Save(dest);
+            writer.Add(GetSource("Sample.txt"));
+            writer.Save(dest);
         }
 
-        using var r = new ArchiveReader(dest);
-        Assert.That(r.Items.Count, Is.EqualTo(1));
+        using var reader = new ArchiveReader(dest);
+        Assert.That(reader.Items.Select(e => e.FullName), Is.EqualTo(new[] { "Sample.txt" }));
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// ArchiveOption_Encoding_AndDefaultsToOem
-    ///
-    /// <summary>
-    /// ArchiveOption.Encoding を指定しない場合は従来通り CodePage.Oem で動作し、
-    /// 指定した場合は非デフォルトコードページとして扱われること（ArchiveReader の
-    /// 内部分岐が例外を投げないこと）。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    /// <summary>ArchiveOption.Encoding を指定しない場合は、既定で null になる。</summary>
     [Test]
-    public void ArchiveOption_Encoding_AndDefaultsToOem()
+    public void ArchiveOption_Default_HasNoEncoding()
     {
-        var src = GetSource("Sample.zip");
-
-        var defaultOption = new ArchiveOption();
-        Assert.That(defaultOption.Encoding, Is.Null);
-        Assert.That(defaultOption.CodePage, Is.EqualTo(CodePage.Oem));
-
-        // UTF-8 は .NET Core でもプロバイダ登録不要で使える
-        var utf8Option = new ArchiveOption { Encoding = Encoding.UTF8 };
-        Assert.That(utf8Option.Encoding, Is.Not.Null);
-        Assert.That(utf8Option.Encoding.CodePage, Is.EqualTo(65001));
-
-        // Sample.zip は UTF-8 で開いても破綻しないはず
-        using var r = new ArchiveReader(src, utf8Option);
-        Assert.That(r.Items.Count, Is.GreaterThan(0));
+        Assert.That(new ArchiveOption().Encoding, Is.Null);
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// Writer_FileCompressed_EventFires
-    ///
-    /// <summary>
-    /// FileCompressing / FileCompressed イベントが各エントリで発火すること。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    /// <summary>ArchiveOption.Encoding を指定しない場合は、従来どおり CodePage.Oem で動作する。</summary>
+    [Test]
+    public void ArchiveOption_Default_UsesTheOemCodePage()
+    {
+        Assert.That(new ArchiveOption().CodePage, Is.EqualTo(CodePage.Oem));
+    }
+
+    /// <summary>ArchiveOption.Encoding には、指定した Encoding が保持される。</summary>
+    [Test]
+    public void ArchiveOption_Encoding_KeepsTheAssignedEncoding()
+    {
+        Assert.That(new ArchiveOption { Encoding = Encoding.UTF8 }.Encoding, Is.SameAs(Encoding.UTF8));
+    }
+
+    /// <summary>UTF-8 の Encoding を指定しても、ASCII の名前だけの ZIP が破綻なく開ける。</summary>
+    [Test]
+    public void ArchiveReader_WithAUtf8Encoding_ReadsAnAsciiZip()
+    {
+        using var reader = new ArchiveReader(GetSource("Sample.zip"),
+            new ArchiveOption { Encoding = Encoding.UTF8 });
+
+        Assert.That(reader.Items.Select(e => e.FullName), Is.EqualTo(SampleZipNames));
+    }
+
+    /// <summary>IncludeEmptyDirectories = true では、子孫ファイルを持たないディレクトリもエントリになる。</summary>
+    [Test]
+    public void CompressionOption_IncludeEmptyDirectories_KeepsEmptyDirectories()
+    {
+        var root = Get(nameof(CompressionOption_IncludeEmptyDirectories_KeepsEmptyDirectories), "src");
+        Io.CreateDirectory(Io.Combine(root, "empty_dir"));
+        Io.CreateDirectory(Io.Combine(root, "has_file"));
+        File.WriteAllText(Io.Combine(root, "has_file", "a.txt"), "hello");
+        var dest = Get(nameof(CompressionOption_IncludeEmptyDirectories_KeepsEmptyDirectories), "out.zip");
+
+        using (var writer = new ArchiveWriter(Format.Zip,
+            new CompressionOption { IncludeEmptyDirectories = true }))
+        {
+            writer.Add(root, "src");
+            writer.Save(dest);
+        }
+
+        using var reader = new ArchiveReader(dest);
+        Assert.That(reader.Items.Select(e => e.FullName), Is.EquivalentTo(
+            new[] { "src", @"src\empty_dir", @"src\has_file", @"src\has_file\a.txt" }));
+    }
+
+    #endregion
+
+    #region Events
+
+    /// <summary>FileCompressing / FileCompressed は、エントリごとに 1 回ずつ発火する。</summary>
     [Test]
     public void Writer_FileCompressed_EventFires()
     {
-        var src  = GetSource("Sample.txt");
         var dest = Get(nameof(Writer_FileCompressed_EventFires), "out.zip");
-
         var started  = 0;
         var finished = 0;
-        using (var w = new ArchiveWriter(Format.Zip))
+
+        using (var writer = new ArchiveWriter(Format.Zip))
         {
-            w.FileCompressing += (_, _) => started++;
-            w.FileCompressed  += (_, _) => finished++;
-            w.Add(src);
-            w.Save(dest);
+            writer.FileCompressing += (_, _) => started++;
+            writer.FileCompressed  += (_, _) => finished++;
+            writer.Add(GetSource("Sample.txt"));
+            writer.Save(dest);
         }
 
-        Assert.That(started, Is.GreaterThan(0));
-        Assert.That(finished, Is.EqualTo(started));
+        Assert.That((started, finished), Is.EqualTo((1, 1)));
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// Reader_FileExtracted_EventFires
-    ///
-    /// <summary>
-    /// FileExtracting / FileExtracted イベントが各エントリで発火すること。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    /// <summary>FileExtracting / FileExtracted は、エントリごとに 1 回ずつ発火する。</summary>
     [Test]
     public void Reader_FileExtracted_EventFires()
     {
-        var src  = GetSource("Sample.zip");
         var dest = Get(nameof(Reader_FileExtracted_EventFires));
-
         var started  = 0;
         var finished = 0;
-        using (var r = new ArchiveReader(src))
+
+        using (var reader = new ArchiveReader(GetSource("Sample.zip")))
         {
-            r.FileExtracting += (_, _) => started++;
-            r.FileExtracted  += (_, _) => finished++;
-            r.Save(dest);
+            reader.FileExtracting += (_, _) => started++;
+            reader.FileExtracted  += (_, _) => finished++;
+            reader.Save(dest);
         }
 
-        Assert.That(started, Is.GreaterThan(0));
-        Assert.That(finished, Is.GreaterThan(0));
+        Assert.That((started, finished), Is.EqualTo((4, 4)));
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// CompressionOption_IncludeEmptyDirectories
-    ///
-    /// <summary>
-    /// IncludeEmptyDirectories = false で、子孫ファイルを持たないディレクトリ
-    /// エントリが除外されること。true (既定) では含まれること。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
-    [Test]
-    public void CompressionOption_IncludeEmptyDirectories()
-    {
-        var emptyRoot = Get(nameof(CompressionOption_IncludeEmptyDirectories), "src");
-        var emptySub  = Io.Combine(emptyRoot, "empty_dir");
-        var withFile  = Io.Combine(emptyRoot, "has_file");
-        Io.CreateDirectory(emptySub);
-        Io.CreateDirectory(withFile);
-        File.WriteAllText(Io.Combine(withFile, "a.txt"), "hello");
+    #endregion
 
-        var dest1 = Get(nameof(CompressionOption_IncludeEmptyDirectories), "with_empty.zip");
-        var dest2 = Get(nameof(CompressionOption_IncludeEmptyDirectories), "no_empty.zip");
+    #region Implementations
 
-        using (var w = new ArchiveWriter(Format.Zip,
-            new CompressionOption { IncludeEmptyDirectories = true }))
-        {
-            w.Add(emptyRoot, "src");
-            w.Save(dest1);
-        }
-        using (var w = new ArchiveWriter(Format.Zip,
-            new CompressionOption { IncludeEmptyDirectories = false }))
-        {
-            w.Add(emptyRoot, "src");
-            w.Save(dest2);
-        }
-
-        using var rWith = new ArchiveReader(dest1);
-        using var rNo   = new ArchiveReader(dest2);
-
-        var withNames = rWith.Items.Select(e => e.FullName.Replace('/', '\\')).ToList();
-        var noNames   = rNo.Items.Select(e => e.FullName.Replace('/', '\\')).ToList();
-
-        // with_empty には empty_dir エントリが含まれる
-        Assert.That(withNames.Any(n => n.Contains("empty_dir")), Is.True);
-        // no_empty には empty_dir エントリが含まれない (子孫ファイルを持たないため除外)
-        Assert.That(noNames.Any(n => n.Contains("empty_dir")), Is.False);
-        // has_file は両方に含まれる
-        Assert.That(withNames.Any(n => n.Contains("has_file")), Is.True);
-        Assert.That(noNames.Any(n => n.Contains("has_file")), Is.True);
-    }
+    /// <summary>Sample.zip のエントリ名 (ディレクトリを含む)。</summary>
+    private static readonly string[] SampleZipNames =
+        ["Sample", @"Sample\Bar.txt", @"Sample\Bas.txt", @"Sample\Foo.txt"];
 
     private sealed class ThrowingFlushStream : MemoryStream
     {
@@ -513,4 +438,6 @@ internal class ArchiveStreamApiTest : FileFixture
 
         public override void Write(ReadOnlySpan<byte> buffer) => throw new IOException("write failed");
     }
+
+    #endregion
 }

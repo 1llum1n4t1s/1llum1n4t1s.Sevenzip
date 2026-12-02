@@ -33,40 +33,83 @@ namespace Cube.FileSystem.SevenZip.Tests;
 [TestFixture]
 internal class ArchiveWriterRegressionTest : FileFixture
 {
+    #region Tests
+
     /* --------------------------------------------------------------------- */
     ///
-    /// SaveTarToReusedStreamTruncatesOldTail
+    /// ATarSavedOverALongerStream_HasTheLengthOfATarSavedOverAnEmptyOne
     ///
     /// <summary>
     /// 既存データより短い TAR を保存したとき、古い末尾を残さないこと。
+    /// 新しい MemoryStream へ保存した長さと一致することで確認する。
     /// </summary>
     ///
     /* --------------------------------------------------------------------- */
     [Test]
-    public void SaveTarToReusedStreamTruncatesOldTail()
+    public void ATarSavedOverALongerStream_HasTheLengthOfATarSavedOverAnEmptyOne()
     {
-        const int originalLength = 2 * 1024 * 1024;
-        using var destination = new MemoryStream();
-        destination.Write(new byte[originalLength]);
-        destination.Position = 0;
+        using var fresh = new MemoryStream();
+        SaveSampleTar(fresh);
 
-        using (var writer = new ArchiveWriter(Format.Tar))
-        {
-            writer.Add(GetSource("Sample.txt"), "sample.txt");
-            writer.Save(destination);
-        }
+        using var reused = new MemoryStream();
+        reused.Write(new byte[2 * 1024 * 1024]);
+        reused.Position = 0;
+        SaveSampleTar(reused);
 
-        Assert.That(destination.Length, Is.LessThan(originalLength));
-
-        destination.Position = 0;
-        using var reader = new ArchiveReader(destination);
-        Assert.That(reader.Format, Is.EqualTo(Format.Tar));
-        Assert.That(reader.Items.Select(e => e.FullName), Does.Contain("sample.txt"));
+        Assert.That(reused.Length, Is.EqualTo(fresh.Length));
     }
 
     /* --------------------------------------------------------------------- */
     ///
-    /// CopyVolumeExactlyThrowsOnPrematureEnd
+    /// ATarSavedOverALongerStream_ReadsBackTheEntry
+    ///
+    /// <summary>
+    /// 既存データより短い TAR を保存した Stream が、保存したエントリだけを
+    /// 持つ TAR として読み戻せること。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    [Test]
+    public void ATarSavedOverALongerStream_ReadsBackTheEntry()
+    {
+        using var reused = new MemoryStream();
+        reused.Write(new byte[2 * 1024 * 1024]);
+        reused.Position = 0;
+        SaveSampleTar(reused);
+
+        reused.Position = 0;
+        using var reader = new ArchiveReader(reused);
+
+        Assert.That(reader.Items.Select(e => $"{e.FullName}:{e.Length}"),
+            Is.EqualTo(new[] { "sample.txt:13" }));
+    }
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// ATarSavedOverALongerStream_IsReadAsTar
+    ///
+    /// <summary>
+    /// 既存データより短い TAR を保存した Stream の形式が TAR と判定されること。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    [Test]
+    public void ATarSavedOverALongerStream_IsReadAsTar()
+    {
+        using var reused = new MemoryStream();
+        reused.Write(new byte[2 * 1024 * 1024]);
+        reused.Position = 0;
+        SaveSampleTar(reused);
+
+        reused.Position = 0;
+        using var reader = new ArchiveReader(reused);
+
+        Assert.That(reader.Format, Is.EqualTo(Format.Tar));
+    }
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// APrematureEndOfTheSource_ThrowsEndOfStreamException
     ///
     /// <summary>
     /// 分割元が想定より早く終端に達した場合に無限ループしないこと。
@@ -74,7 +117,7 @@ internal class ArchiveWriterRegressionTest : FileFixture
     ///
     /* --------------------------------------------------------------------- */
     [Test]
-    public void CopyVolumeExactlyThrowsOnPrematureEnd()
+    public void APrematureEndOfTheSource_ThrowsEndOfStreamException()
     {
         using var source = new MemoryStream();
         using var destination = new MemoryStream();
@@ -82,4 +125,26 @@ internal class ArchiveWriterRegressionTest : FileFixture
         Assert.That(() => ArchiveWriter.CopyVolumeExactly(source, destination, new byte[16], 1),
             Throws.TypeOf<EndOfStreamException>());
     }
+
+    #endregion
+
+    #region Implementations
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// SaveSampleTar
+    ///
+    /// <summary>
+    /// Sample.txt を "sample.txt" として TAR 形式で保存する。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    private void SaveSampleTar(Stream dest)
+    {
+        using var writer = new ArchiveWriter(Format.Tar);
+        writer.Add(GetSource("Sample.txt"), "sample.txt");
+        writer.Save(dest);
+    }
+
+    #endregion
 }

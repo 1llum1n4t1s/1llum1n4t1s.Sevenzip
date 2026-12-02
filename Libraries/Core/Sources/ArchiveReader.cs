@@ -367,33 +367,12 @@ public sealed class ArchiveReader : DisposableBase
                 // Open が失敗 (非 S_OK) のまま続行すると、GetNumberOfItems が 0 を返して
                 // Items が空になり「中身ゼロのアーカイブ」として静かに誤動作する
                 // (壊れた書庫・非対応書庫・形式不一致の展開が 0 件成功扱いになる)。失敗を明示する。
-                // ヘッダー暗号のパスワード不一致などコールバックが捕捉した例外があれば内包して投げる。
-                if (cb.Exceptions.Count > 0)
-                {
-                    var inner = cb.Exceptions.Pop();
-                    // OpenCallback が EncryptionException を自前で積む経路は現状なく、
-                    // ヘッダー暗号の誤パスワードは 7z.dll が非 S_OK を返すだけなので
-                    // 通常は下の S_FALSE / 負 HRESULT 分岐に落ちる。利用者の IQuery 実装が
-                    // EncryptionException を投げた場合などに限り、型を保ったまま再送出する。
-                    if (inner is EncryptionException) throw inner;
-                    throw new SevenZipException(SevenZipCode.HeadersError, inner);
-                }
-
-                // ヘッダー暗号化書庫のパスワード要求を利用者がキャンセルすると、
-                // PasswordCallback.CryptoGetTextPassword が Cancel (-2) を返し、7z.dll は
-                // それをそのまま Open の戻り値にする。Exceptions が空 = 失敗起因ではない純粋な
-                // 利用者キャンセルなので、展開時 (CallbackExtension.ThrowIfError) と同じく
-                // OperationCanceledException として通知する (UnknownError に化かさない)。
-                if (code == (int)SevenZipCode.Cancel) throw new OperationCanceledException();
-
-                // S_FALSE (1) は「アーカイブとして解釈できない」を意味するので IsNotArc が正しい。
-                // 一方で負の HRESULT はネットワーク断・アクセス拒否・共有違反などの障害であり、
-                // IsNotArc へ潰すと利用者が「書庫が壊れている / 非対応形式」と誤診して
-                // アーカイブ再生成に走る。実 HRESULT に対応する例外を inner として保持する。
-                if (code > 0) throw new SevenZipException(SevenZipCode.IsNotArc);
-                throw new SevenZipException(SevenZipCode.UnknownError,
-                    Marshal.GetExceptionForHR(code) ??
-                    new COMException($"IInArchive.Open failed. HRESULT: 0x{code:X8}", code));
+                // 分類は OpenFailure.Classify に集約している (ArchiveWriter の更新元 Open と共通)。
+                // ヘッダー暗号のパスワード不一致などコールバックが捕捉した例外があれば内包して投げる
+                // (EncryptionException は型を保つ)。Exceptions が空でコードが Cancel (-2) なら、
+                // 利用者のパスワード要求キャンセルなので OperationCanceledException になる。
+                // 正値 (S_FALSE) は IsNotArc、負の HRESULT は障害として UnknownError に実例外を内包する。
+                throw OpenFailure.Classify(code, cb.Exceptions.Count > 0 ? cb.Exceptions.Pop() : null);
             }
 
             Items = new ArchiveCollection(_core, _core.GetSupportedItemCount(), Source, format);

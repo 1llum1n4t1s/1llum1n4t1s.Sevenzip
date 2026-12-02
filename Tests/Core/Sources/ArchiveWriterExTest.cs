@@ -20,6 +20,7 @@ using NUnit.Framework;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 namespace Cube.FileSystem.SevenZip.Tests;
 
 /* ------------------------------------------------------------------------- */
@@ -70,10 +71,7 @@ internal class ArchiveWriterExTest : FileFixture
         }
 
         using var dest = new ArchiveReader(file);
-        for (var i = 0; i < Math.Min(dest.Items.Count, expected.Length); ++i)
-        {
-            Assert.That(dest.Items[i].FullName, Is.EqualTo(expected[i]));
-        }
+        Assert.That(dest.Items.Select(e => e.FullName), Is.EqualTo(expected));
     }
 
     /* --------------------------------------------------------------------- */
@@ -102,8 +100,10 @@ internal class ArchiveWriterExTest : FileFixture
             obj.Save(dest);
         }
 
-        using var ss = Io.Open(dest);
-        Assert.That(FormatFactory.From(ss), Is.EqualTo(zip));
+        // 非 ASCII 名は読み取り側にも同じ CodePage を明示する (CI は ja-JP ではない)
+        using var reader = new ArchiveReader(dest, new ArchiveOption { CodePage = cp });
+        Assert.That(reader.Items.Select(e => $"{e.FullName}:{e.Length}"),
+            Is.EqualTo(new[] { "日本語のファイル名.txt:13" }));
     }
 
     /* --------------------------------------------------------------------- */
@@ -115,9 +115,27 @@ internal class ArchiveWriterExTest : FileFixture
     /// </summary>
     ///
     /* --------------------------------------------------------------------- */
-    [TestCase(true,  ExpectedResult = 5)]
-    [TestCase(false, ExpectedResult = 9)]
-    public int WithFilter(bool enabled)
+    [TestCase(true, new[]
+    {
+        "Sample.txt",
+        "Sample 00..01",
+        @"Sample 00..01\Dot 2018.02.13.txt",
+        @"Sample 00..01\Empty.txt",
+        @"Sample 00..01\FileInDirectory.txt",
+    })]
+    [TestCase(false, new[]
+    {
+        "Sample.txt",
+        "Sample 00..01",
+        @"Sample 00..01\Dot 2018.02.13.txt",
+        @"Sample 00..01\Empty.txt",
+        @"Sample 00..01\FileInDirectory.txt",
+        @"Sample 00..01\Filter.txt",
+        @"Sample 00..01\FilterDirectory",
+        @"Sample 00..01\FilterDirectory\Filter.txt",
+        @"Sample 00..01\FilterDirectory\Sample.txt",
+    })]
+    public void WithFilter(bool enabled, string[] expected)
     {
         var dest = Get($"Filter{enabled}.zip");
         var opts = new CompressionOption
@@ -134,7 +152,8 @@ internal class ArchiveWriterExTest : FileFixture
             obj.Save(dest);
         }
 
-        using (var obj = new ArchiveReader(dest)) return obj.Items.Count;
+        using var reader = new ArchiveReader(dest);
+        Assert.That(reader.Items.Select(e => e.FullName), Is.EqualTo(expected));
     }
 
     /* --------------------------------------------------------------------- */
@@ -219,6 +238,301 @@ internal class ArchiveWriterExTest : FileFixture
         using var reader = new ArchiveReader(dest);
         Assert.That(reader.Items, Has.Count.EqualTo(1));
         Assert.That(reader.Items[0].FullName, Is.EqualTo("readable.txt"));
+    }
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Add_WithAName_StoresTheEntryUnderTheName
+    ///
+    /// <summary>
+    /// Add(src, name) が、指定した名前でエントリを格納することを確認する。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    [Test]
+    public void Add_WithAName_StoresTheEntryUnderTheName()
+    {
+        var dest = Create(nameof(Add_WithAName_StoresTheEntryUnderTheName), "renamed.txt");
+
+        Assert.That(Entries(dest), Is.EqualTo(new[] { "renamed.txt:13" }));
+    }
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Add_WithAParentDirectoryName_StoresTheEntryWithoutTheParent
+    ///
+    /// <summary>
+    /// 親ディレクトリ (..) を含む名前が、サニタイズされて書庫の外を指さない
+    /// ことを確認する (Zip Slip の生成側対策)。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    [Test]
+    public void Add_WithAParentDirectoryName_StoresTheEntryWithoutTheParent()
+    {
+        var dest = Create(nameof(Add_WithAParentDirectoryName_StoresTheEntryWithoutTheParent), @"..\..\evil.txt");
+
+        Assert.That(Entries(dest), Is.EqualTo(new[] { "evil.txt:13" }));
+    }
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Add_WithAnEmptyNameAfterSanitizing_ThrowsArgumentException
+    ///
+    /// <summary>
+    /// サニタイズ後に空になる名前が、ArgumentException (name) で拒否されることを
+    /// 確認する。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    [Test]
+    public void Add_WithAnEmptyNameAfterSanitizing_ThrowsArgumentException()
+    {
+        using var obj = new ArchiveWriter(Format.Zip);
+
+        Assert.That(() => obj.Add(GetSource("Sample.txt"), ".."),
+            Throws.TypeOf<ArgumentException>().With.Property(nameof(ArgumentException.ParamName)).EqualTo("name"));
+    }
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Add_WithANullName_ThrowsArgumentNullException
+    ///
+    /// <summary>
+    /// null の名前が ArgumentNullException (name) で拒否されることを確認する。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    [Test]
+    public void Add_WithANullName_ThrowsArgumentNullException()
+    {
+        using var obj = new ArchiveWriter(Format.Zip);
+
+        Assert.That(() => obj.Add(GetSource("Sample.txt"), null),
+            Throws.TypeOf<ArgumentNullException>().With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("name"));
+    }
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Add_AStreamWithAnEmptyName_ThrowsArgumentException
+    ///
+    /// <summary>
+    /// 空の名前の Stream 追加が ArgumentException (name) で拒否されることを
+    /// 確認する。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    [Test]
+    public void Add_AStreamWithAnEmptyName_ThrowsArgumentException()
+    {
+        using var obj = new ArchiveWriter(Format.Zip);
+        using var src = new MemoryStream([1, 2, 3]);
+
+        Assert.That(() => obj.Add(src, string.Empty),
+            Throws.TypeOf<ArgumentException>().With.Property(nameof(ArgumentException.ParamName)).EqualTo("name"));
+    }
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Add_ANullStream_ThrowsArgumentNullException
+    ///
+    /// <summary>
+    /// null の Stream 追加が ArgumentNullException (src) で拒否されることを
+    /// 確認する。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    [Test]
+    public void Add_ANullStream_ThrowsArgumentNullException()
+    {
+        using var obj = new ArchiveWriter(Format.Zip);
+
+        Assert.That(() => obj.Add((Stream)null, "a.txt"),
+            Throws.TypeOf<ArgumentNullException>().With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("src"));
+    }
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Add_AfterDispose_ThrowsObjectDisposedException
+    ///
+    /// <summary>
+    /// 破棄済みの ArchiveWriter への Add が ObjectDisposedException になる
+    /// ことを確認する。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    [Test]
+    public void Add_AfterDispose_ThrowsObjectDisposedException()
+    {
+        var obj = new ArchiveWriter(Format.Zip);
+        obj.Dispose();
+
+        Assert.That(() => obj.Add(GetSource("Sample.txt")), Throws.TypeOf<ObjectDisposedException>());
+    }
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Save_AfterDispose_ThrowsObjectDisposedException
+    ///
+    /// <summary>
+    /// 破棄済みの ArchiveWriter への Save が ObjectDisposedException になる
+    /// ことを確認する。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    [Test]
+    public void Save_AfterDispose_ThrowsObjectDisposedException()
+    {
+        var obj = new ArchiveWriter(Format.Zip);
+        obj.Dispose();
+
+        Assert.That(() => obj.Save(Get($"{nameof(Save_AfterDispose_ThrowsObjectDisposedException)}.zip")),
+            Throws.TypeOf<ObjectDisposedException>());
+    }
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Dispose_Twice_DoesNotThrow
+    ///
+    /// <summary>
+    /// Dispose を 2 回呼んでも例外にならないことを確認する。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    [Test]
+    public void Dispose_Twice_DoesNotThrow()
+    {
+        var obj = new ArchiveWriter(Format.Zip);
+        obj.Dispose();
+
+        Assert.That(obj.Dispose, Throws.Nothing);
+    }
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Dispose_AfterAddingAStream_RemovesTheTemporaryDirectory
+    ///
+    /// <summary>
+    /// Add(Stream) が作成した一時ディレクトリが、Dispose で削除されることを
+    /// 確認する。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    [Test]
+    public void Dispose_AfterAddingAStream_RemovesTheTemporaryDirectory()
+    {
+        var before = Directory.GetDirectories(Path.GetTempPath(), "SevenZipStream_*");
+        var obj    = new ArchiveWriter(Format.Zip);
+        obj.Add(new MemoryStream([1, 2, 3]), "a.bin");
+        var created = Directory.GetDirectories(Path.GetTempPath(), "SevenZipStream_*").Except(before).ToList();
+        Assume.That(created, Has.Count.EqualTo(1));
+
+        obj.Dispose();
+
+        Assert.That(Directory.Exists(created[0]), Is.False);
+    }
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Add_AFilterThatThrowsOnAChild_LeavesNoPartialTree
+    ///
+    /// <summary>
+    /// ディレクトリの再帰追加の途中でフィルターが例外を投げたとき、そこまでに
+    /// 積んだエントリが巻き戻され、以前に追加済みのエントリだけが書庫へ入る
+    /// ことを確認する。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    [Test]
+    public void Add_AFilterThatThrowsOnAChild_LeavesNoPartialTree()
+    {
+        var dest = Get($"{nameof(Add_AFilterThatThrowsOnAChild_LeavesNoPartialTree)}.zip");
+        var opts = new CompressionOption
+        {
+            Filter = e => e.Name == "Filter.txt" ? throw new InvalidOperationException("filter") : false,
+        };
+
+        using (var obj = new ArchiveWriter(Format.Zip, opts))
+        {
+            obj.Add(GetSource("Sample.txt"));
+            Assert.That(() => obj.Add(GetSource("Sample 00..01")), Throws.TypeOf<InvalidOperationException>());
+            obj.Save(dest);
+        }
+
+        Assert.That(Entries(dest), Is.EqualTo(new[] { "Sample.txt:13" }));
+    }
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Save_WithoutEmptyDirectories_KeepsOnlyDirectoriesWithFiles
+    ///
+    /// <summary>
+    /// IncludeEmptyDirectories = false のとき、子孫にファイルを持たない
+    /// ディレクトリ (空のディレクトリだけを含むディレクトリを含む) が除外され、
+    /// ファイルへ至る祖先ディレクトリが残ることを確認する。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    [Test]
+    public void Save_WithoutEmptyDirectories_KeepsOnlyDirectoriesWithFiles()
+    {
+        var root = Get(nameof(Save_WithoutEmptyDirectories_KeepsOnlyDirectoriesWithFiles), "root");
+        Io.CreateDirectory(Io.Combine(root, "empty"));
+        Io.CreateDirectory(Io.Combine(root, "onlyempty", "inner"));
+        Io.CreateDirectory(Io.Combine(root, "keep", "deep"));
+        File.WriteAllText(Io.Combine(root, "keep", "deep", "f.txt"), "hello");
+
+        var dest = Get(nameof(Save_WithoutEmptyDirectories_KeepsOnlyDirectoriesWithFiles), "dest.zip");
+        using (var obj = new ArchiveWriter(Format.Zip, new() { IncludeEmptyDirectories = false }))
+        {
+            obj.Add(root, "root");
+            obj.Save(dest);
+        }
+
+        Assert.That(Entries(dest), Is.EqualTo(new[]
+        {
+            "root (dir)",
+            @"root\keep (dir)",
+            @"root\keep\deep (dir)",
+            @"root\keep\deep\f.txt:5",
+        }));
+    }
+
+    #endregion
+
+    #region Implementations
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Create
+    ///
+    /// <summary>
+    /// Sample.txt を指定した名前で追加した ZIP を作成する。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    private string Create(string prefix, string name)
+    {
+        var dest = Get($"{prefix}.zip");
+        using var obj = new ArchiveWriter(Format.Zip);
+        obj.Add(GetSource("Sample.txt"), name);
+        obj.Save(dest);
+        return dest;
+    }
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Entries
+    ///
+    /// <summary>
+    /// 書庫のエントリを「名前:サイズ」(ディレクトリは「名前 (dir)」) の一覧にする。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    private static IList<string> Entries(string src)
+    {
+        using var reader = new ArchiveReader(src);
+        return reader.Items.Select(e => e.IsDirectory ? $"{e.FullName} (dir)" : $"{e.FullName}:{e.Length}").ToList();
     }
 
     #endregion

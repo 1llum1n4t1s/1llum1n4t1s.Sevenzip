@@ -19,69 +19,193 @@ using Cube.Tests.Fixtures;
 using NUnit.Framework;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 namespace Cube.FileSystem.SevenZip.Tests;
 
 /// <summary>
 /// Io.Move の衝突時の動作を検証する。
+/// Io.Move と、その下の MoveOne / MoveRecursive / MoveOrCopy は cccc 基準以下
+/// (max 5 以下) の関数であり、ここの既存の検証は規則に合わせて整えるだけにとどめる。
 /// </summary>
 [TestFixture]
 internal class IoMoveTest : FileFixture
 {
-    [Test]
-    public void MoveWithoutOverwriteThrowsAndPreservesBothFiles()
-    {
-        var src  = Get(nameof(MoveWithoutOverwriteThrowsAndPreservesBothFiles), "src.txt");
-        var dest = Get(nameof(MoveWithoutOverwriteThrowsAndPreservesBothFiles), "dest.txt");
-        Directory.CreateDirectory(Path.GetDirectoryName(src)!);
-        File.WriteAllText(src, "source");
-        File.WriteAllText(dest, "destination");
+    [TearDown]
+    public void RestoreIo() => Io.Configure(new());
 
+    #region Without overwrite
+
+    /// <summary>上書きなしで宛先が既にあるファイルの移動は、IOException で拒否される。</summary>
+    [Test]
+    public void AFileWhoseDestinationExists_IsRejectedWithoutOverwrite()
+    {
+        var (src, dest) = CreateFiles(nameof(AFileWhoseDestinationExists_IsRejectedWithoutOverwrite));
+
+        var ex = Assert.Throws<IOException>(() => Io.Move(src, dest, false));
+
+        Assert.That(ex.Message, Is.EqualTo($"The destination path already exists: {dest}"));
+    }
+
+    /// <summary>上書きなしで拒否されたファイルの移動は、移動元の内容を変えない。</summary>
+    [Test]
+    public void ARejectedFileMove_KeepsTheSourceContent()
+    {
+        var (src, dest) = CreateFiles(nameof(ARejectedFileMove_KeepsTheSourceContent));
         Assert.Throws<IOException>(() => Io.Move(src, dest, false));
 
         Assert.That(File.ReadAllText(src), Is.EqualTo("source"));
+    }
+
+    /// <summary>上書きなしで拒否されたファイルの移動は、宛先の内容を変えない。</summary>
+    [Test]
+    public void ARejectedFileMove_KeepsTheDestinationContent()
+    {
+        var (src, dest) = CreateFiles(nameof(ARejectedFileMove_KeepsTheDestinationContent));
+        Assert.Throws<IOException>(() => Io.Move(src, dest, false));
+
         Assert.That(File.ReadAllText(dest), Is.EqualTo("destination"));
     }
 
+    /// <summary>上書きなしで宛先に同名ファイルがあるフォルダーの移動は、IOException で拒否される。</summary>
     [Test]
-    public void RecursiveMoveWithoutOverwritePreservesSourceOnCollision()
+    public void AFolderWithACollidingFile_IsRejectedWithoutOverwrite()
     {
-        var root = Get(nameof(RecursiveMoveWithoutOverwritePreservesSourceOnCollision));
+        var (src, dest) = CreateFolders(nameof(AFolderWithACollidingFile_IsRejectedWithoutOverwrite));
+
+        var ex = Assert.Throws<IOException>(() => Io.Move(src, dest, false));
+
+        Assert.That(ex.Message, Is.EqualTo(
+            $"The destination path already exists: {Path.Combine(dest, "collision.txt")}"));
+    }
+
+    /// <summary>拒否されたフォルダーの移動は、移動元のフォルダーを残す。</summary>
+    [Test]
+    public void ARejectedFolderMove_KeepsTheSourceFolder()
+    {
+        var (src, dest) = CreateFolders(nameof(ARejectedFolderMove_KeepsTheSourceFolder));
+        Assert.Throws<IOException>(() => Io.Move(src, dest, false));
+
+        Assert.That(Directory.Exists(src), Is.True);
+    }
+
+    /// <summary>拒否されたフォルダーの移動は、移動元のファイルの内容を変えない。</summary>
+    [Test]
+    public void ARejectedFolderMove_KeepsTheSourceContent()
+    {
+        var (src, dest) = CreateFolders(nameof(ARejectedFolderMove_KeepsTheSourceContent));
+        Assert.Throws<IOException>(() => Io.Move(src, dest, false));
+
+        Assert.That(File.ReadAllText(Path.Combine(src, "collision.txt")), Is.EqualTo("source"));
+    }
+
+    /// <summary>拒否されたフォルダーの移動は、宛先のファイルの内容を変えない。</summary>
+    [Test]
+    public void ARejectedFolderMove_KeepsTheDestinationContent()
+    {
+        var (src, dest) = CreateFolders(nameof(ARejectedFolderMove_KeepsTheDestinationContent));
+        Assert.Throws<IOException>(() => Io.Move(src, dest, false));
+
+        Assert.That(File.ReadAllText(Path.Combine(dest, "collision.txt")), Is.EqualTo("destination"));
+    }
+
+    #endregion
+
+    #region With overwrite
+
+    /// <summary>上書きありの移動は、宛先の内容を移動元の内容へ置き換える。</summary>
+    [Test]
+    public void AFileMovedWithOverwrite_ReplacesTheDestinationContent()
+    {
+        var (src, dest) = CreateFiles(nameof(AFileMovedWithOverwrite_ReplacesTheDestinationContent));
+
+        Io.Move(src, dest, true);
+
+        Assert.That(File.ReadAllText(dest), Is.EqualTo("source"));
+    }
+
+    /// <summary>上書きありの移動は、移動元を残さず、退避ファイルも残さない。</summary>
+    [Test]
+    public void AFileMovedWithOverwrite_LeavesOnlyTheDestination()
+    {
+        var (src, dest) = CreateFiles(nameof(AFileMovedWithOverwrite_LeavesOnlyTheDestination));
+
+        Io.Move(src, dest, true);
+
+        Assert.That(Directory.GetFiles(Path.GetDirectoryName(dest)), Is.EqualTo(new[] { dest }));
+    }
+
+    /// <summary>上書きありの移動は、既存の宛先を宛先と同じボリュームへ退避してから、移動元を移す。</summary>
+    [Test]
+    public void AFileMovedWithOverwrite_BacksUpTheDestinationBeforeMovingTheSource()
+    {
+        var (src, dest) = CreateFiles(nameof(AFileMovedWithOverwrite_BacksUpTheDestinationBeforeMovingTheSource));
+        var controller = new RecordingIoController();
+        Io.Configure(controller);
+
+        Io.Move(src, dest, true);
+
+        Assert.That(controller.Moves.Select(e => Path.GetFullPath(e.Source)), Is.EqualTo(new[]
+        {
+            Path.GetFullPath(dest),
+            Path.GetFullPath(src),
+        }));
+    }
+
+    /// <summary>退避先は、宛先と同じフォルダーの「.宛先名.GUID.bak」になる。</summary>
+    [Test]
+    public void TheBackupOfTheDestination_IsADotFileNextToTheDestination()
+    {
+        var (src, dest) = CreateFiles(nameof(TheBackupOfTheDestination_IsADotFileNextToTheDestination));
+        var controller = new RecordingIoController();
+        Io.Configure(controller);
+
+        Io.Move(src, dest, true);
+
+        var directory = Path.GetDirectoryName(Path.GetFullPath(dest));
+        Assert.That(
+            Path.GetFullPath(controller.Moves[0].Destination),
+            Does.Match("^" + System.Text.RegularExpressions.Regex.Escape(
+                Path.Combine(directory, ".dest.txt.")) + "[0-9a-f]{32}\\.bak$"));
+    }
+
+    /// <summary>移動元は、最後に宛先のパスへ移される。</summary>
+    [Test]
+    public void TheSourceOfAnOverwritingMove_IsFinallyMovedToTheDestination()
+    {
+        var (src, dest) = CreateFiles(nameof(TheSourceOfAnOverwritingMove_IsFinallyMovedToTheDestination));
+        var controller = new RecordingIoController();
+        Io.Configure(controller);
+
+        Io.Move(src, dest, true);
+
+        Assert.That(Path.GetFullPath(controller.Moves[1].Destination), Is.EqualTo(Path.GetFullPath(dest)));
+    }
+
+    #endregion
+
+    #region Helpers
+
+    private (string Src, string Dest) CreateFiles(string name)
+    {
+        var root = Get(name);
+        var src  = Path.Combine(root, "src.txt");
+        var dest = Path.Combine(root, "dest.txt");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(src, "source");
+        File.WriteAllText(dest, "destination");
+        return (src, dest);
+    }
+
+    private (string Src, string Dest) CreateFolders(string name)
+    {
+        var root = Get(name);
         var src  = Path.Combine(root, "src");
         var dest = Path.Combine(root, "dest");
         Directory.CreateDirectory(src);
         Directory.CreateDirectory(dest);
         File.WriteAllText(Path.Combine(src, "collision.txt"), "source");
         File.WriteAllText(Path.Combine(dest, "collision.txt"), "destination");
-
-        Assert.Throws<IOException>(() => Io.Move(src, dest, false));
-
-        Assert.That(Directory.Exists(src), Is.True);
-        Assert.That(File.ReadAllText(Path.Combine(src, "collision.txt")), Is.EqualTo("source"));
-        Assert.That(File.ReadAllText(Path.Combine(dest, "collision.txt")), Is.EqualTo("destination"));
-    }
-
-    [Test]
-    public void MoveWithOverwriteKeepsBackupOnDestinationVolume()
-    {
-        var root = Get(nameof(MoveWithOverwriteKeepsBackupOnDestinationVolume));
-        var src  = Path.Combine(root, "src.txt");
-        var dest = Path.Combine(root, "dest.txt");
-        Directory.CreateDirectory(root);
-        File.WriteAllText(src, "source");
-        File.WriteAllText(dest, "destination");
-
-        var controller = new RecordingIoController();
-        Io.Configure(controller);
-        Io.Move(src, dest, true);
-
-        Assert.That(File.Exists(src), Is.False);
-        Assert.That(File.ReadAllText(dest), Is.EqualTo("source"));
-        Assert.That(controller.Moves, Has.Count.EqualTo(2));
-        Assert.That(Path.GetFullPath(controller.Moves[0].Source), Is.EqualTo(Path.GetFullPath(dest)));
-        Assert.That(
-            Path.GetDirectoryName(Path.GetFullPath(controller.Moves[0].Destination)),
-            Is.EqualTo(Path.GetDirectoryName(Path.GetFullPath(dest)))
-        );
+        return (src, dest);
     }
 
     private sealed class RecordingIoController : IoController
@@ -94,4 +218,6 @@ internal class IoMoveTest : FileFixture
             base.Move(src, dest);
         }
     }
+
+    #endregion
 }

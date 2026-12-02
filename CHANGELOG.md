@@ -4,6 +4,8 @@ Git のバージョン記録・コミット差分と既存の変更履歴をも�
 
 ## 未リリース
 
+- `ArchiveWriter.Update(Stream, Stream, renameMap, ...)` で、`renameMap` の範囲外・負のキーを黙って無視せず `ArgumentOutOfRangeException` で拒否するようにしました（XML ドキュメントの記述どおりの挙動）。
+
 ## [1.0.95] — 2026-11-18
 
 - 利用者に見える変更はありません。配信の起動を release ブランチの push から、main のコミットに付けた版タグ（v1.0.95）の push へ変更しました（ライブラリの動作に変更なし）。

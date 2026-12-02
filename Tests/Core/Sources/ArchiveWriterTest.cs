@@ -20,6 +20,8 @@ using Cube.Tests.Fixtures;
 using NUnit.Framework;
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 namespace Cube.FileSystem.SevenZip.Tests;
 
 /* ------------------------------------------------------------------------- */
@@ -42,11 +44,13 @@ internal class ArchiveWriterTest : FileFixture
     ///
     /// <summary>
     /// Tests the Save and related methods to create an archive file.
+    /// The result is the format followed by the entries of the created
+    /// archive, which is opened again with the reader.
     /// </summary>
     ///
     /* --------------------------------------------------------------------- */
     [TestCaseSource(nameof(TestCases))]
-    public Format Save(string filename, Format format, string[] src, CompressionOption options)
+    public string[] Save(string filename, Format format, string[] src, CompressionOption options)
     {
         var dest = Get(filename);
 
@@ -57,8 +61,123 @@ internal class ArchiveWriterTest : FileFixture
             obj.Clear();
         }
 
-        using (var obj = Io.Open(dest)) return FormatFactory.From(obj);
+        using var reader = new ArchiveReader(dest, options?.Password ?? string.Empty);
+        return [reader.Format.ToString(), .. reader.Items.Select(Describe)];
     }
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Save_PasswordedZip_PassesTheTestWithThePassword
+    ///
+    /// <summary>
+    /// パスワード付きで作成した ZIP が、同じパスワードで整合性検査を通ることを
+    /// 確認する。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    [TestCase(EncryptionMethod.Default)]
+    [TestCase(EncryptionMethod.Aes256)]
+    public void Save_PasswordedZip_PassesTheTestWithThePassword(EncryptionMethod method)
+    {
+        var dest = Get($"{nameof(Save_PasswordedZip_PassesTheTestWithThePassword)}{method}.zip");
+        Create(dest, method);
+
+        using var reader = new ArchiveReader(dest, "password");
+
+        Assert.That(() => reader.Test(), Throws.Nothing);
+    }
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Save_PasswordedZip_FailsTheTestWithAWrongPassword
+    ///
+    /// <summary>
+    /// パスワード付きで作成した ZIP が、誤ったパスワードの整合性検査で
+    /// EncryptionException になる (実際に暗号化されている) ことを確認する。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    [TestCase(EncryptionMethod.Default)]
+    [TestCase(EncryptionMethod.Aes256)]
+    public void Save_PasswordedZip_FailsTheTestWithAWrongPassword(EncryptionMethod method)
+    {
+        var dest = Get($"{nameof(Save_PasswordedZip_FailsTheTestWithAWrongPassword)}{method}.zip");
+        Create(dest, method);
+
+        using var reader = new ArchiveReader(dest, "wrong");
+
+        Assert.That(() => reader.Test(), Throws.TypeOf<EncryptionException>());
+    }
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Save_PasswordedZip_StoresTheCompressionMethodOfTheEncryption
+    ///
+    /// <summary>
+    /// 最初のローカルファイルヘッダーの圧縮方式が、AES では 99、ZipCrypto では
+    /// 元の方式 (13 バイトの Sample.txt は圧縮が効かず Store = 0) になることで、
+    /// 指定した暗号化方式が使われたことを確認する。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    [TestCase(EncryptionMethod.Default, ExpectedResult = 0)]
+    [TestCase(EncryptionMethod.Aes256,  ExpectedResult = 99)]
+    public int Save_PasswordedZip_StoresTheCompressionMethodOfTheEncryption(EncryptionMethod method)
+    {
+        var dest = Get($"{nameof(Save_PasswordedZip_StoresTheCompressionMethodOfTheEncryption)}{method}.zip");
+        Create(dest, method);
+
+        // ローカルファイルヘッダー: 署名 4 バイト + 必要バージョン 2 + フラグ 2 + 圧縮方式 2
+        return BitConverter.ToUInt16(File.ReadAllBytes(dest), 8);
+    }
+
+    #endregion
+
+    #region Implementations
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Create
+    ///
+    /// <summary>
+    /// パスワード "password" 付きの ZIP を作成する。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    private void Create(string dest, EncryptionMethod method)
+    {
+        using var obj = new ArchiveWriter(Format.Zip, new()
+        {
+            Password         = "password",
+            EncryptionMethod = method,
+        });
+        obj.Add(GetSource("Sample.txt"));
+        obj.Save(dest);
+    }
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Describe
+    ///
+    /// <summary>
+    /// エントリを「名前:サイズ」(ディレクトリは「名前 (dir)」) の文字列にする。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    private static string Describe(ArchiveEntity e) =>
+        e.IsDirectory ? $"{e.FullName} (dir)" : $"{e.FullName}:{e.Length}";
+
+    /* --------------------------------------------------------------------- */
+    ///
+    /// Expect
+    ///
+    /// <summary>
+    /// 期待値 (形式名の次にエントリの一覧) を作成する。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    private static string[] Expect(Format format, params string[] entries) =>
+        [format.ToString(), .. entries];
 
     #endregion
 
@@ -78,6 +197,7 @@ internal class ArchiveWriterTest : FileFixture
     /// - Archive format
     /// - Source files
     /// - Archive options
+    /// The expected value is the format and the entries of the archive.
     /// </remarks>
     ///
     /* --------------------------------------------------------------------- */
@@ -87,26 +207,40 @@ internal class ArchiveWriterTest : FileFixture
         {
             var n = 0;
 
+            // Sample.txt + Sample 00..01 から作成した ZIP / 7z / TAR の全エントリ
+            string[] both =
+            [
+                "Sample.txt:13",
+                "Sample 00..01 (dir)",
+                @"Sample 00..01\Dot 2018.02.13.txt:6",
+                @"Sample 00..01\Empty.txt:0",
+                @"Sample 00..01\FileInDirectory.txt:35181",
+                @"Sample 00..01\Filter.txt:6",
+                @"Sample 00..01\FilterDirectory (dir)",
+                @"Sample 00..01\FilterDirectory\Filter.txt:6",
+                @"Sample 00..01\FilterDirectory\Sample.txt:6",
+            ];
+
             yield return new TestCaseData(
                 $"{n++:000}-ZipSingle.zip",
                 Format.Zip,
                 new[] { "Sample.txt" },
                 null
-            ).Returns(Format.Zip);
+            ).Returns(Expect(Format.Zip, "Sample.txt:13"));
 
             yield return new TestCaseData(
                 $"{n++:000}-ZipDirectory.zip",
                 Format.Zip,
                 new[] { "Sample 00..01" },
                 null
-            ).Returns(Format.Zip);
+            ).Returns(Expect(Format.Zip, both[1..]));
 
             yield return new TestCaseData(
                 $"{n++:000}-ZipFast.zip",
                 Format.Zip,
                 new[] { "Sample.txt", "Sample 00..01" },
                 new CompressionOption { CompressionLevel = CompressionLevel.Fast }
-            ).Returns(Format.Zip);
+            ).Returns(Expect(Format.Zip, both));
 
             yield return new TestCaseData(
                 $"{n++:000}-ZipUltra.zip",
@@ -117,7 +251,7 @@ internal class ArchiveWriterTest : FileFixture
                     CompressionLevel = CompressionLevel.Ultra,
                     ThreadCount      = Environment.ProcessorCount,
                 }
-            ).Returns(Format.Zip);
+            ).Returns(Expect(Format.Zip, both));
 
             yield return new TestCaseData(
                 $"{n++:000}-ZipDotFolder.zip",
@@ -128,28 +262,34 @@ internal class ArchiveWriterTest : FileFixture
                     CompressionLevel = CompressionLevel.Normal,
                     ThreadCount      = Environment.ProcessorCount,
                 }
-            ).Returns(Format.Zip);
+            ).Returns(Expect(Format.Zip,
+                "Sample.txt:13",
+                ".Sample (dir)",
+                @".Sample\.Sample.txt:6",
+                @".Sample\Empty.txt:0",
+                @".Sample\Filter.txt:6"
+            ));
 
             yield return new TestCaseData(
                 $"{n++:000}-ZipLzma.zip",
                 Format.Zip,
                 new[] { "Sample.txt", "Sample 00..01" },
                 new CompressionOption { CompressionMethod = CompressionMethod.Lzma }
-            ).Returns(Format.Zip);
+            ).Returns(Expect(Format.Zip, both));
 
             yield return new TestCaseData(
                 $"{n++:000}-ZipPassword.zip",
                 Format.Zip,
                 new[] { "Sample.txt" },
                 new CompressionOption { Password = "password" }
-            ).Returns(Format.Zip);
+            ).Returns(Expect(Format.Zip, "Sample.txt:13"));
 
             yield return new TestCaseData(
                 $"{n++:000}-ZipPasswordSymbol.zip",
                 Format.Zip,
                 new[] { "Sample.txt" },
                 new CompressionOption { Password = "[{<#$%@?!&|+-*/=^~,._>}]" }
-            ).Returns(Format.Zip);
+            ).Returns(Expect(Format.Zip, "Sample.txt:13"));
 
             // 7-Zip 本家 26.00 は ZipCrypto/AES 共に非 ASCII パスワードでの ZIP 作成を
             // E_INVALIDARG で拒否する (7z.exe CLI でも再現)。25.01 までは許容されていたため
@@ -158,8 +298,12 @@ internal class ArchiveWriterTest : FileFixture
                 $"{n++:000}-ZipPasswordAes256.zip",
                 Format.Zip,
                 new[] { "Sample.txt" },
-                new CompressionOption { Password = "password" }
-            ).Returns(Format.Zip);
+                new CompressionOption
+                {
+                    Password         = "password",
+                    EncryptionMethod = EncryptionMethod.Aes256,
+                }
+            ).Returns(Expect(Format.Zip, "Sample.txt:13"));
 
             yield return new TestCaseData(
                 $"{n++:000}-7zLzma2.7z",
@@ -170,35 +314,46 @@ internal class ArchiveWriterTest : FileFixture
                     CompressionLevel  = CompressionLevel.High,
                     CompressionMethod = CompressionMethod.Lzma2,
                 }
-            ).Returns(Format.SevenZip);
+            ).Returns(Expect(Format.SevenZip,
+                // 7z は書き込み時にディレクトリ → ファイルの順へ並べ替える
+                "Sample 00..01 (dir)",
+                @"Sample 00..01\FilterDirectory (dir)",
+                @"Sample 00..01\Empty.txt:0",
+                @"Sample 00..01\Dot 2018.02.13.txt:6",
+                @"Sample 00..01\FileInDirectory.txt:35181",
+                @"Sample 00..01\Filter.txt:6",
+                @"Sample 00..01\FilterDirectory\Filter.txt:6",
+                @"Sample 00..01\FilterDirectory\Sample.txt:6",
+                "Sample.txt:13"
+            ));
 
             yield return new TestCaseData(
                 $"{n++:000}-BZip2.bz",
                 Format.BZip2,
                 new[] { "Sample.txt" },
                 new CompressionOption()
-            ).Returns(Format.BZip2);
+            ).Returns(Expect(Format.BZip2, "010-BZip2:0")); // BZip2 は伸長後のサイズを持たない
 
             yield return new TestCaseData(
                 $"{n++:000}-GZip.gz",
                 Format.GZip,
                 new[] { "Sample.txt" },
                 new CompressionOption()
-            ).Returns(Format.GZip);
+            ).Returns(Expect(Format.GZip, "Sample.txt:13")); // GZip は元のファイル名を保持する
 
             yield return new TestCaseData(
                 $"{n++:000}-Xz.xz",
                 Format.XZ,
                 new[] { "Sample.txt" },
                 new CompressionOption()
-            ).Returns(Format.XZ);
+            ).Returns(Expect(Format.XZ, "012-Xz:13"));
 
             yield return new TestCaseData(
                 $"{n++:000}-Tar.tar",
                 Format.Tar,
                 new[] { "Sample.txt", "Sample 00..01" },
                 null
-            ).Returns(Format.Tar);
+            ).Returns(Expect(Format.Tar, both));
 
             yield return new TestCaseData(
                 $"{n++:000}-Tar.tar.gz",
@@ -209,7 +364,7 @@ internal class ArchiveWriterTest : FileFixture
                     CompressionMethod = CompressionMethod.GZip,
                     CompressionLevel  = CompressionLevel.Ultra,
                 }
-            ).Returns(Format.GZip);
+            ).Returns(Expect(Format.GZip, "014-Tar.tar:43520")); // 内包する TAR のサイズ
 
             yield return new TestCaseData(
                 $"{n++:000}-Tar.tar.bz",
@@ -220,7 +375,7 @@ internal class ArchiveWriterTest : FileFixture
                     CompressionMethod = CompressionMethod.BZip2,
                     CompressionLevel  = CompressionLevel.Ultra,
                 }
-            ).Returns(Format.BZip2);
+            ).Returns(Expect(Format.BZip2, "015-Tar.tar:0"));
 
             yield return new TestCaseData(
                 $"{n++:000}-Tar.tar.xz",
@@ -231,7 +386,7 @@ internal class ArchiveWriterTest : FileFixture
                     CompressionMethod = CompressionMethod.XZ,
                     CompressionLevel  = CompressionLevel.Ultra,
                 }
-            ).Returns(Format.XZ);
+            ).Returns(Expect(Format.XZ, "016-Tar.tar:43520"));
         }
     }
 

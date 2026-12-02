@@ -19,10 +19,8 @@
 using Cube.Text.Extensions;
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Runtime.ExceptionServices;
-using System.Runtime.InteropServices;
 namespace Cube.FileSystem.SevenZip;
 
 /// <summary>
@@ -360,7 +358,7 @@ public sealed class ArchiveWriter : DisposableBase
 
             var tempPath = Path.Combine(Path.GetTempPath(),
                 $"SevenZipVol_{Guid.NewGuid():N}.tmp");
-            RunWithCleanup(() =>
+            Cleanup.Run(() =>
             {
                 using (var ss = new ArchiveStreamWriter(Io.Create(tempPath)))
                 {
@@ -516,13 +514,13 @@ public sealed class ArchiveWriter : DisposableBase
         // 以前は using var が else ブロック末で dest を閉じた後に FlushToDisk が走り、
         // FileStream + leaveOpen=false + FlushToDisk=true で ObjectDisposedException になっていた。
         // また Tar 分岐は leaveOpen を見ておらず dest を閉じなかった。ここで所有権処理を一元化する。
-        RunWithCleanup(() =>
+        Cleanup.Run(() =>
         {
             if (Format == Format.Tar)
             {
                 // TAR は現状 path ベースで一旦ディスクに書いてから Stream にコピーする
                 var tempPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.tmp");
-                RunWithCleanup(() =>
+                Cleanup.Run(() =>
                 {
                     SaveAsTar(tempPath, FilterItems(_items), progress);
                     using var fs = Io.Open(tempPath);
@@ -666,7 +664,7 @@ public sealed class ArchiveWriter : DisposableBase
             // UpdateCore 完了後に明示的に Dispose してから Move を実行する。
             ArchiveStreamReader inStream = null;
             ArchiveStreamWriter outStream = null;
-            RunWithCleanup(() =>
+            Cleanup.Run(() =>
             {
                 inStream  = new ArchiveStreamReader(Io.Open(source));
                 outStream = new ArchiveStreamWriter(Io.Create(actualDest));
@@ -675,7 +673,7 @@ public sealed class ArchiveWriter : DisposableBase
             }, () =>
             {
                 // 順序重要: outStream を先に Dispose して Move 可能な状態にする
-                DisposeStreams(outStream, inStream);
+                Cleanup.DisposeBoth(outStream, inStream);
             });
 
             // 書き込み完了後にディスクフラッシュ。
@@ -819,6 +817,13 @@ public sealed class ArchiveWriter : DisposableBase
     /// で切り替え可能。
     /// </para>
     /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="renameMap"/> のキーが負、または既存エントリ数以上の場合。
+    /// 書庫を開いた後、dest へ書き込む前に検出する。
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// rename 値がサニタイズ後に空になる場合、または rename 後のパスが他のエントリと衝突する場合。
+    /// </exception>
     public void Update(Stream source, Stream dest,
         IReadOnlyDictionary<int, string> renameMap,
         string sourcePassword = null,
@@ -859,7 +864,7 @@ public sealed class ArchiveWriter : DisposableBase
         // (leaveDestOpen=false + FileStream で ObjectDisposedException)、自己参照分岐は
         // leaveSourceOpen / leaveDestOpen を無視して常に開いたままにしていた。
         // ラッパー (ArchiveStreamReader/Writer) は常に dispose:false とし、Dispose は後始末で一元化する。
-        RunWithCleanup(() =>
+        Cleanup.Run(() =>
         {
             if (sameStream) UpdateSameStream(dest, sourcePassword, progress, renameMap,
                 allowDestructiveOnWritebackFailure);
@@ -884,7 +889,7 @@ public sealed class ArchiveWriter : DisposableBase
             else
             {
                 // 出力側を先に閉じる (従来の using の解放順と同じ)。両方の失敗は集約する。
-                DisposeStreams(leaveDestOpen ? null : dest, leaveSourceOpen ? null : source);
+                Cleanup.DisposeBoth(leaveDestOpen ? null : dest, leaveSourceOpen ? null : source);
             }
         });
     }
@@ -1031,7 +1036,7 @@ public sealed class ArchiveWriter : DisposableBase
         OpenCallback openCb = null;
         UpdateCallback updateCb = null;
 
-        RunWithCleanup(() =>
+        Cleanup.Run(() =>
         {
             // パスワードコールバックを生成する（暗号化アーカイブの読み取り用）
             openCb = new OpenCallback(sourceHint ?? string.Empty) { Password = new PasswordQuery(sourcePassword) };
@@ -1039,30 +1044,13 @@ public sealed class ArchiveWriter : DisposableBase
             var openCode = inArchive.Open(inStream, IntPtr.Zero, openCb);
             if (openCode != 0)
             {
-                // 失敗分類は ArchiveReader の Open 失敗分類と揃える。
-                if (openCb.Exceptions.Count > 0)
-                {
-                    var inner = openCb.Exceptions.Pop();
-                    // 更新元のパスワードは固定文字列の PasswordQuery で渡すため、OpenCallback が
-                    // EncryptionException を積む経路は現状ない (ヘッダー暗号の誤パスワード・
-                    // パスワード未指定は 7z.dll が S_FALSE を返し、下の IsNotArc 分岐に落ちる)。
-                    // 将来 IQuery 経由の問い合わせを受け付けた場合に型を保つための防御として残す。
-                    if (inner is EncryptionException) throw inner;
-                    throw new SevenZipException(SevenZipCode.HeadersError, inner);
-                }
-
-                // パスワード要求がキャンセルされると PasswordCallback.CryptoGetTextPassword が
-                // Cancel (-2) を返し、7z.dll はそれを Open の戻り値にする。Exceptions が空 = 失敗起因
-                // ではない純粋な利用者キャンセルなので OperationCanceledException とする
-                // (ArchiveReader と同じ。UnknownError(COMException) に化かさない)。
-                // 注意: 現状の更新元パスワードは固定文字列 (PasswordQuery(string)) で Cancel を
-                // 立てないため公開 API からは到達しないが、分類を reader と一致させておく。
-                if (openCode == (int)SevenZipCode.Cancel) throw new OperationCanceledException();
-
-                if (openCode > 0) throw new SevenZipException(SevenZipCode.IsNotArc);
-                throw new SevenZipException(SevenZipCode.UnknownError,
-                    Marshal.GetExceptionForHR(openCode) ??
-                    new COMException($"IInArchive.Open failed. HRESULT: 0x{openCode:X8}", openCode));
+                // 失敗分類は ArchiveReader の Open 失敗分類と共通 (OpenFailure.Classify)。
+                // 更新元のパスワードは固定文字列の PasswordQuery で渡すため、OpenCallback が
+                // EncryptionException を積む経路や Cancel を返す経路は現状なく、公開 API からは
+                // 到達しない。将来 IQuery 経由の問い合わせを受け付けた場合に分類を reader と
+                // 一致させておくための防御として共通関数を通す。
+                throw OpenFailure.Classify(openCode,
+                    openCb.Exceptions.Count > 0 ? openCb.Exceptions.Pop() : null);
             }
 
             var existingCount = inArchive.GetSupportedItemCount();
@@ -1076,58 +1064,15 @@ public sealed class ArchiveWriter : DisposableBase
                     .Replace('/', '\\');
             }
 
-            // 削除対象の既存インデックスを O(E × depth) で収集する。
-            // path.StartsWith(name + "\\") は「path のいずれかの祖先ディレクトリが name と一致」と
-            // 同値なので、祖先を辿って完全一致 Set に問い合わせれば削除名の件数 R に依存しない。
-            // (旧実装は非該当エントリ全件に対し prefixes を線形走査していたため実質 O(E×R) で、
-            //  Remove を多数呼ぶ呼び出し側では E=10万・R=1万 で 10^9 回の StartsWith になっていた)
-            HashSet<uint> removeSet = null;
-            if (_removeNames.Count > 0)
-            {
-                removeSet = new HashSet<uint>();
-                for (var i = 0; i < existingCount; i++)
-                {
-                    var path = existingPaths[i];
-                    if (path.Length == 0) continue;
-
-                    // 自身と全祖先を O(1) で判定する (_removeNames は OrdinalIgnoreCase)
-                    var cursor = path;
-                    while (cursor.Length > 0)
-                    {
-                        if (_removeNames.Contains(cursor)) { removeSet.Add((uint)i); break; }
-
-                        var sep = cursor.LastIndexOf('\\');
-                        if (sep <= 0) break;
-                        cursor = cursor[..sep];
-                    }
-                }
-            }
+            // 削除対象の既存インデックスを収集する (_removeNames は OrdinalIgnoreCase)。
+            var removeSet = UpdatePlan.CollectRemoveSet(existingPaths, _removeNames);
 
             // 新規/置換アイテムリストは IncludeEmptyDirectories フィルタ後のものを使用する
             var filteredItems = FilterItems(_items);
 
-            // renameMap を uint キーに変換（ArchiveEntity.Index は int だが plan は uint 空間）
-            Dictionary<uint, string> planRenameMap = null;
-            if (renameMap is not null && renameMap.Count > 0)
-            {
-                planRenameMap = new Dictionary<uint, string>(renameMap.Count);
-                foreach (var kv in renameMap)
-                {
-                    if (kv.Key < 0 || kv.Key >= existingCount) continue;
-                    // rename 値もサニタイズ (Zip Slip 生成側対策)。
-                    // 値が null/empty は「削除」意図なのでそのまま渡す (UpdatePlan 側で削除扱い)。
-                    if (string.IsNullOrEmpty(kv.Value))
-                    {
-                        planRenameMap[(uint)kv.Key] = kv.Value;
-                        continue;
-                    }
-
-                    var sanitized = SanitizeRelativeName(kv.Value);
-                    if (string.IsNullOrEmpty(sanitized)) throw new ArgumentException(
-                        "The renamed archive path must contain at least one safe path segment.", nameof(renameMap));
-                    planRenameMap[(uint)kv.Key] = sanitized;
-                }
-            }
+            // renameMap を uint キーに変換（ArchiveEntity.Index は int だが plan は uint 空間）。
+            // rename 値もサニタイズする (Zip Slip 生成側対策)。
+            var planRenameMap = UpdatePlan.NormalizeRenameMap(renameMap, existingCount, SanitizeRelativeName);
 
             // 既存アイテム・新規アイテム・削除セット・rename マップから UpdatePlan を生成する
             // existingPaths をキャッシュ配列から引き、重複 COM GetString を回避する
@@ -1190,7 +1135,7 @@ public sealed class ArchiveWriter : DisposableBase
             while (openCb.Exceptions.Count > 0)
                 cb.CaptureException(openCb.Exceptions.Pop());
             cb.ThrowIfError(code);
-        }, () => RunCleanupActions("Multiple update resources failed to release.",
+        }, () => Cleanup.RunAll("Multiple update resources failed to release.",
             () => updateCb?.Dispose(),
             () => _lib.ReleaseComWrapper(setProps),
             () => _lib.ReleaseComWrapper(outArchive),
@@ -1212,7 +1157,7 @@ public sealed class ArchiveWriter : DisposableBase
             IOutArchive archive = null;
             ISetProperties setProps = null;
             var code = 0;
-            RunWithCleanup(() =>
+            Cleanup.Run(() =>
             {
                 archive  = _lib.GetOutArchive(fmt);
                 setProps = _lib.QueryInterface<ISetProperties>(archive);
@@ -1220,7 +1165,7 @@ public sealed class ArchiveWriter : DisposableBase
                 setter?.Invoke(setProps);
                 outStream.SetErrorHandler(cb.ErrorHandler);
                 code = archive.UpdateItems(outStream, (uint)src.Count, cb);
-            }, () => RunCleanupActions("Multiple archive resources failed to release.",
+            }, () => Cleanup.RunAll("Multiple archive resources failed to release.",
                 () => _lib.ReleaseComWrapper(setProps),
                 () => _lib.ReleaseComWrapper(archive)));
             return code;
@@ -1317,12 +1262,7 @@ public sealed class ArchiveWriter : DisposableBase
         var prefix = Path.GetFileName(fullBasePath) + ".";
         foreach (var path in Io.GetFiles(Path.GetDirectoryName(fullBasePath)))
         {
-            var name = Path.GetFileName(path);
-            if (!name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
-            var suffix = name.Substring(prefix.Length);
-            if (!int.TryParse(suffix, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ||
-                number <= createdVolumes.Count ||
-                suffix != number.ToString("D3", CultureInfo.InvariantCulture)) continue;
+            if (!VolumeName.IsStale(Path.GetFileName(path), prefix, createdVolumes.Count)) continue;
 
             // 類似名・ディレクトリ・リンクは旧ボリュームとして削除しない。
             if ((File.GetAttributes(path) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
@@ -1368,7 +1308,7 @@ public sealed class ArchiveWriter : DisposableBase
         var dir = Io.Combine(Io.GetDirectoryName(dest), $"{Guid.NewGuid():N}");
         var tmp = Io.Combine(dir, GetTarName(nameSource ?? dest));
 
-        RunWithCleanup(() =>
+        Cleanup.Run(() =>
         {
             // まず TAR フォーマットで中間ファイルを生成する
             Io.CreateDirectory(Io.GetDirectoryName(tmp));
@@ -1606,7 +1546,7 @@ public sealed class ArchiveWriter : DisposableBase
             OnFileFinished = RaiseFileCompressed,
         };
 
-        RunWithCleanup(() =>
+        Cleanup.Run(() =>
         {
             var code = func(cb);
 
@@ -1663,7 +1603,7 @@ public sealed class ArchiveWriter : DisposableBase
     /// </summary>
     /// <param name="path">削除する tmp ファイルのパス。</param>
     /// <remarks>
-    /// 失敗は呼び出し元へ再スローする (RunWithCleanup が本処理の例外と集約する)。
+    /// 失敗は呼び出し元へ再スローする (Cleanup.Run が本処理の例外と集約する)。
     /// 呼び出し側は catch で LastTempPath を参照して手動削除できる。
     /// </remarks>
     private void DeleteTempFile(string path)
@@ -1770,57 +1710,6 @@ public sealed class ArchiveWriter : DisposableBase
 
         // 削除できた (または対象が無かった) 場合は追跡から外す
         if (backup is null && previous is not null && !Io.Exists(previous)) _lastActualBackup = null;
-    }
-
-    /// <summary>
-    /// 本処理とクリーンアップを両方実行し、双方が失敗した場合も両方の例外を返す。
-    /// </summary>
-    private static void RunWithCleanup(Action action, Action cleanup)
-    {
-        Exception actionError = null;
-        try { action(); }
-        catch (Exception e) { actionError = e; }
-
-        Exception cleanupError = null;
-        try { cleanup(); }
-        catch (Exception e) { cleanupError = e; }
-
-        if (actionError is not null && cleanupError is not null)
-            throw new AggregateException("The operation and its cleanup both failed.",
-                actionError, cleanupError);
-        if (actionError is not null) ExceptionDispatchInfo.Capture(actionError).Throw();
-        if (cleanupError is not null) ExceptionDispatchInfo.Capture(cleanupError).Throw();
-    }
-
-    /// <summary>
-    /// 2 本のストリームを必ず両方破棄し、複数の失敗を集約する。
-    /// </summary>
-    private static void DisposeStreams(IDisposable first, IDisposable second)
-    {
-        List<Exception> errors = null;
-        try { first?.Dispose(); }
-        catch (Exception e) { (errors ??= []).Add(e); }
-        try { second?.Dispose(); }
-        catch (Exception e) { (errors ??= []).Add(e); }
-
-        if (errors is { Count: 1 }) ExceptionDispatchInfo.Capture(errors[0]).Throw();
-        if (errors is { Count: > 1 }) throw new AggregateException("Multiple streams failed to dispose.", errors);
-    }
-
-    /// <summary>
-    /// 全ての後始末を実行し、複数失敗時は例外を集約する。
-    /// </summary>
-    private static void RunCleanupActions(string message, params Action[] actions)
-    {
-        List<Exception> errors = null;
-        foreach (var action in actions)
-        {
-            try { action(); }
-            catch (Exception e) { (errors ??= []).Add(e); }
-        }
-
-        if (errors is { Count: 1 }) ExceptionDispatchInfo.Capture(errors[0]).Throw();
-        if (errors is { Count: > 1 }) throw new AggregateException(message, errors);
     }
 
     #endregion

@@ -2,23 +2,23 @@
 //
 // Copyright (c) 2010 CubeSoft, Inc.
 //
-// This program is free software: you can redistribute it and/or modify
-// it under the terms of the GNU Lesser General Public License as
-// published by the Free Software Foundation, either version 3 of the
-// License, or (at your option) any later version.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
 //
-// This program is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU Lesser General Public License for more details.
+//  http://www.apache.org/licenses/LICENSE-2.0
 //
-// You should have received a copy of the GNU Lesser General Public License
-// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
 //
 /* ------------------------------------------------------------------------- */
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -41,142 +41,103 @@ namespace Cube.FileSystem.SevenZip.Tests;
 /// 旧実装はこの後退を「ファイル切替によるリセット」と誤認して直前値を累積加算し、
 /// 大規模アーカイブで進捗が早期に 100% へ張り付く原因になっていた
 /// （実測: 528k ファイル / 60GB の ZIP で 23.7% 過剰計上 → 9.2 分間 100% 表示のまま）。
+/// テスト名は AGENTS.md が参照しているため、改名しない。
+/// 入力ファイルは、テストごとに %TEMP% へ作って隔離する（速度は予算内）。
 /// </remarks>
 ///
 /* ------------------------------------------------------------------------- */
 [TestFixture]
 internal class UpdateCallbackProgressTest
 {
-    /* --------------------------------------------------------------------- */
-    ///
-    /// SetCompleted_NonMonotonic_DoesNotOvercount
-    ///
+    #region SetUp / TearDown
+
+    [TearDown]
+    public void DeleteSources()
+    {
+        foreach (var path in _sources) File.Delete(path);
+        _sources.Clear();
+    }
+
+    #endregion
+
+    #region TotalBytes
+
+    /// <summary>総バイト数は、入力ファイルの長さの合計になる。</summary>
+    [Test]
+    public void TotalBytes_IsTheSumOfTheSourceLengths()
+    {
+        var items = new List<RawEntity> { new(CreateSource(1000, 0), "a.bin"), new(CreateSource(24, 1), "b.bin") };
+
+        using var cb = new UpdateCallback(items, new SilentProgress());
+
+        Assert.That(cb.TotalBytes, Is.EqualTo(1024L));
+    }
+
+    #endregion
+
+    #region SetCompleted
+
     /// <summary>
-    /// 非単調な completeValue 列（マルチスレッド圧縮の読み取りレースを模擬）でも
-    /// Bytes が過剰計上されず、単調最大値として扱われることを確認します。
+    /// 非単調な completeValue 列（マルチスレッド圧縮の読み取りレースを模擬）でも、
+    /// Bytes は単調最大値になり、過剰計上されない。
     /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    /// <remarks>
+    /// 旧実装 (リセット検出 + 累積加算) は、後退 (400→350, 500→480) のたびに直前値を
+    /// 加算し、400 + 500 + 900 = 1800 → clamp 1000 (100%) と過剰計上していた。
+    /// </remarks>
     [Test]
     public void SetCompleted_NonMonotonic_DoesNotOvercount()
     {
-        var src = Path.Combine(Path.GetTempPath(), $"UpdateCallbackProgressTest_{Guid.NewGuid():N}.bin");
-        File.WriteAllBytes(src, new byte[1000]);
-        try
-        {
-            var items = new List<RawEntity> { new(src, "a.bin") };
-            using var cb = new UpdateCallback(items, new SilentProgress())
-            {
-                Destination = string.Empty,
-                Password    = string.Empty,
-            };
-            Assert.That(cb.TotalBytes, Is.EqualTo(1000L));
+        using var cb = CreateCallback(1000);
+        var actual = new List<long>();
 
-            var p = Marshal.AllocHGlobal(sizeof(long));
-            try
-            {
-                // 後退 (400→350, 500→480) を含むグローバル累積値の列。
-                // 旧実装 (リセット検出 + 累積加算) は 400 + 500 + 900 = 1800 → clamp 1000 (100%)
-                // と過剰計上していた。正しくは単調最大の 900 (90%)。
-                foreach (var value in new long[] { 100, 400, 350, 500, 480, 900 })
-                {
-                    Marshal.WriteInt64(p, value);
-                    _ = cb.SetCompleted(p);
-                }
-                Assert.That(cb.Bytes, Is.EqualTo(900L));
-            }
-            finally { Marshal.FreeHGlobal(p); }
+        foreach (var value in new long[] { 100, 400, 350, 500, 480, 900 })
+        {
+            SetCompleted(cb, value);
+            actual.Add(cb.Bytes);
         }
-        finally { File.Delete(src); }
+
+        Assert.That(actual, Is.EqualTo(new List<long> { 100, 400, 400, 500, 500, 900 }));
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// SetCompleted_ExceedsTotal_ClampsToTotalBytes
-    ///
     /// <summary>
-    /// completeValue が TotalBytes を超えた場合（complexity 尺度のヘッダ定数等）に
-    /// Bytes が TotalBytes でクランプされることを確認します。
+    /// completeValue が TotalBytes を超えた場合（complexity 尺度のヘッダ定数等）は、
+    /// Bytes が TotalBytes で頭打ちになる。
     /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void SetCompleted_ExceedsTotal_ClampsToTotalBytes()
     {
-        var src = Path.Combine(Path.GetTempPath(), $"UpdateCallbackProgressTest_{Guid.NewGuid():N}.bin");
-        File.WriteAllBytes(src, new byte[1000]);
-        try
-        {
-            var items = new List<RawEntity> { new(src, "a.bin") };
-            using var cb = new UpdateCallback(items, new SilentProgress())
-            {
-                Destination = string.Empty,
-                Password    = string.Empty,
-            };
+        using var cb = CreateCallback(1000);
 
-            var p = Marshal.AllocHGlobal(sizeof(long));
-            try
-            {
-                Marshal.WriteInt64(p, 1080L); // ヘッダ定数込みで僅かに超過
-                _ = cb.SetCompleted(p);
-                Assert.That(cb.Bytes, Is.EqualTo(1000L));
-            }
-            finally { Marshal.FreeHGlobal(p); }
-        }
-        finally { File.Delete(src); }
+        SetCompleted(cb, 1080L); // ヘッダ定数込みで僅かに超過
+
+        Assert.That(cb.Bytes, Is.EqualTo(1000L));
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// SetCompleted_ConcurrentCalls_RemainsMonotonicMax
-    ///
     /// <summary>
-    /// SetCompleted の並行呼び出し（ZIP Ultra 等のマルチスレッド圧縮を模擬）でも
-    /// Bytes が後退せず、最終的に単調最大値へ収束することを確認します。
+    /// SetCompleted の並行呼び出し（ZIP Ultra 等のマルチスレッド圧縮を模擬）でも、
+    /// Bytes が後退せず、最終的に単調最大値へ収束する。
     /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void SetCompleted_ConcurrentCalls_RemainsMonotonicMax()
     {
-        var src = Path.Combine(Path.GetTempPath(), $"UpdateCallbackProgressTest_{Guid.NewGuid():N}.bin");
-        File.WriteAllBytes(src, new byte[1000]);
-        try
-        {
-            var items = new List<RawEntity> { new(src, "a.bin") };
-            using var cb = new UpdateCallback(items, new SilentProgress())
-            {
-                Destination = string.Empty,
-                Password    = string.Empty,
-            };
+        using var cb = CreateCallback(1000);
 
-            // 後退を含む値列を複数スレッドから同時投入する。バッファはスレッドごとに
-            // 確保し、テスト自体の race を排除する。
-            Parallel.ForEach(new long[] { 100, 700, 650, 900, 850, 300, 880, 200 }, value =>
-            {
-                var p = Marshal.AllocHGlobal(sizeof(long));
-                try
-                {
-                    Marshal.WriteInt64(p, value);
-                    _ = cb.SetCompleted(p);
-                }
-                finally { Marshal.FreeHGlobal(p); }
-            });
+        // 後退を含む値列を複数スレッドから同時投入する。SetCompleted 側のバッファは
+        // スレッドごとに確保し、テスト自体の race を排除する。
+        Parallel.ForEach(new long[] { 100, 700, 650, 900, 850, 300, 880, 200 }, value => SetCompleted(cb, value));
 
-            Assert.That(cb.Bytes, Is.EqualTo(900L));
-        }
-        finally { File.Delete(src); }
+        Assert.That(cb.Bytes, Is.EqualTo(900L));
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// SetOperationResult_FromOtherThread_UsesLastOpenedEntry
-    ///
+    #endregion
+
+    #region SetOperationResult
+
     /// <summary>
     /// GetStream(k) と SetOperationResult が別スレッドから届いても、FileCompressed が
-    /// 最後に開いたエントリ k (Index と Target の組) で発火することを確認します。
+    /// 最後に開いたエントリ k (Index と Target の組) で発火する。
     /// </summary>
-    ///
     /// <remarks>
     /// 7-Zip は GetStream / SetOperationResult を「GetStream(k) → SetOperationResult(k) →
     /// GetStream(k+1)」の順に直列化して呼ぶが、呼び出しスレッドは対にならない
@@ -185,58 +146,70 @@ internal class UpdateCallbackProgressTest
     /// SetOperationResult が未設定 (-1 → Target=null) や数件前のエントリを報告していた。
     /// 呼び出し順は 7-Zip と同じ直列のまま、スレッドだけを毎回切り替えて再現する。
     /// </remarks>
-    ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void SetOperationResult_FromOtherThread_UsesLastOpenedEntry()
     {
         const int count = 6;
-        var paths = new string[count];
-        for (var i = 0; i < count; i++)
+        var items = Enumerable.Range(0, count)
+            .Select(i => new RawEntity(CreateSource(1, i), $"{i}.bin"))
+            .ToList();
+        var finished = new List<(int Index, string Name)>();
+        using var cb = new UpdateCallback(items, new SilentProgress())
         {
-            paths[i] = Path.Combine(Path.GetTempPath(), $"UpdateCallbackProgressTest_{Guid.NewGuid():N}_{i}.bin");
-            File.WriteAllBytes(paths[i], [(byte)i]);
+            OnFileFinished = e => finished.Add((e.Index, (e.Target as RawEntity)?.RelativeName)),
+        };
+        var opened = new List<int>();
+        var completed = new List<int>();
+
+        for (var k = 0; k < count; k++)
+        {
+            var index = k;
+            // 専用スレッドで実行し、スレッドプールの同一スレッド再利用で
+            // 「たまたま同じスレッド」になることを避ける。
+            RunOnNewThread(() => opened.Add(cb.GetStream((uint)index, out _)));
+            RunOnNewThread(() => completed.Add(cb.SetOperationResult(SevenZipCode.Success)));
         }
 
-        try
-        {
-            var items = new List<RawEntity>();
-            for (var i = 0; i < count; i++) items.Add(new(paths[i], $"{i}.bin"));
-
-            var finished = new List<(int Index, string Name)>();
-            using var cb = new UpdateCallback(items, new SilentProgress())
-            {
-                OnFileFinished = e => finished.Add((e.Index, (e.Target as RawEntity)?.RelativeName)),
-            };
-
-            for (var k = 0; k < count; k++)
-            {
-                var index = k;
-                // 専用スレッドで実行し、スレッドプールの同一スレッド再利用で
-                // 「たまたま同じスレッド」になることを避ける。
-                RunOnNewThread(() => Assert.That(cb.GetStream((uint)index, out _), Is.Zero));
-                RunOnNewThread(() => Assert.That(cb.SetOperationResult(SevenZipCode.Success), Is.Zero));
-            }
-
-            var expected = new List<(int, string)>();
-            for (var i = 0; i < count; i++) expected.Add((i, $"{i}.bin"));
-            Assert.That(finished, Is.EqualTo(expected));
-        }
-        finally
-        {
-            foreach (var path in paths) File.Delete(path);
-        }
+        Assert.That(finished, Is.EqualTo(Enumerable.Range(0, count).Select(i => (i, $"{i}.bin")).ToList()));
+        Assert.That(opened, Is.EqualTo(Enumerable.Repeat(0, count).ToList()));
+        Assert.That(completed, Is.EqualTo(Enumerable.Repeat(0, count).ToList()));
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// RunOnNewThread
-    ///
-    /// <summary>
-    /// 指定した処理を新しいスレッドで実行し、完了を待つ。スレッド内の例外は呼び出し元へ再送出する。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    #endregion
+
+    #region Helpers
+
+    /// <summary>%TEMP% に指定した長さの入力ファイルを作る。後始末は TearDown で行う。</summary>
+    private string CreateSource(int length, int number)
+    {
+        var path = Path.Combine(
+            Path.GetTempPath(), $"UpdateCallbackProgressTest_{Guid.NewGuid():N}_{number}.bin");
+        File.WriteAllBytes(path, new byte[length].Select(_ => (byte)number).ToArray());
+        _sources.Add(path);
+        return path;
+    }
+
+    private UpdateCallback CreateCallback(int length) => new(
+        new List<RawEntity> { new(CreateSource(length, 0), "a.bin") },
+        new SilentProgress())
+    {
+        Destination = string.Empty,
+        Password    = string.Empty,
+    };
+
+    /// <summary>7-Zip と同じく、completeValue を指すポインタを渡して SetCompleted を呼ぶ。</summary>
+    private static void SetCompleted(UpdateCallback callback, long value)
+    {
+        var p = Marshal.AllocHGlobal(sizeof(long));
+        try
+        {
+            Marshal.WriteInt64(p, value);
+            _ = callback.SetCompleted(p);
+        }
+        finally { Marshal.FreeHGlobal(p); }
+    }
+
+    /// <summary>指定した処理を新しいスレッドで実行し、完了を待つ。スレッド内の例外は呼び出し元へ再送出する。</summary>
     private static void RunOnNewThread(Action action)
     {
         Exception error = null;
@@ -250,17 +223,13 @@ internal class UpdateCallbackProgressTest
         if (error is not null) ExceptionDispatchInfo.Capture(error).Throw();
     }
 
-    /* --------------------------------------------------------------------- */
-    ///
-    /// SilentProgress
-    ///
-    /// <summary>
-    /// 進捗報告を破棄する IProgress 実装。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
+    /// <summary>進捗報告を破棄する IProgress 実装。</summary>
     private sealed class SilentProgress : IProgress<Report>
     {
         public void Report(Report value) { }
     }
+
+    private readonly List<string> _sources = [];
+
+    #endregion
 }
