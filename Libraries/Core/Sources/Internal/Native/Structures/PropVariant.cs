@@ -58,7 +58,7 @@ internal struct PropVariant
     public object Object => VarType switch
     {
         VarEnum.VT_EMPTY   => null,
-        VarEnum.VT_BOOL    => _v64u != 0,                                          // VARIANT_BOOL は -1(true) / 0(false)
+        VarEnum.VT_BOOL    => GetBool(),
         VarEnum.VT_I1      => (sbyte)_v64,
         VarEnum.VT_UI1     => (byte)_v64u,
         VarEnum.VT_I2      => (short)_v64,
@@ -174,9 +174,10 @@ internal struct PropVariant
     /// </summary>
     /// <returns>格納されている bool 値。</returns>
     /// <remarks>
-    /// 呼び出し前に VarType が VT_BOOL であることを確認すること。
+    /// 呼び出し前に VarType が VT_BOOL であることを確認すること。VARIANT_BOOL は 16 ビット（true は -1、false は 0）で、
+    /// 上位 48 ビットは未定義のため、下位 16 ビットだけで判定する。
     /// </remarks>
-    public bool GetBool() => _v64u != 0;
+    public bool GetBool() => (ushort)_v64u != 0;
 
     /// <summary>
     /// ボックス化を回避して DateTime 値を直接取得する。
