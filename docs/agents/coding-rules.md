@@ -9,7 +9,7 @@
 
 ## 一般
 
-- `DisableImplicitNamespaceImports = true` のため using は全て明示する。
+- `ImplicitUsings` を有効にしていない（C# の既定）ため、using は全て明示する。
 - `AllowUnsafeBlocks = true`（COM ポインタ操作。`ArchiveReader.Save(string, uint[], IProgress<Report>)` が `unsafe`）。
 - `#region` で Constructors / Properties / Methods / Fields を分け、XML ドキュメントコメントは日本語。
 - `ArchiveReader` / `ArchiveWriter` は 1 インスタンスを同時に触るスレッドを常に 1 つに保つ（happens-before があればスレッドを跨いでよい）。

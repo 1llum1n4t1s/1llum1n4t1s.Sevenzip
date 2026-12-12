@@ -16,5 +16,5 @@ CI runner は ja-JP ではない。7-Zip 26.x は UTF-8 フラグ（bit11）の�
 | `SampleUtf8.zip` | あり | 不要 |
 
 - `ArchiveReaderTest.Test` は `TestCases` を `Extract` と共有するため、引数を増やすときは両方のシグネチャを揃える。
-- `Items_ExplicitCodePage_OverridesHostCodePage` がデコードは指定値に支配されることを検証している。
+- `Items_ExplicitCodePage_ReadsExpectedNames` と `Items_WrongCodePage_DoesNotReadExpectedNames` がデコードは指定値に支配されることを検証している。
 - `IgnoreCultureError` は非 ja-JP で `EncryptionException` だけを無視する。ロケール依存を隠す用途に使わない。

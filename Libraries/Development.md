@@ -1,6 +1,10 @@
 7z.dllについて
 ==============
 
+> このファイルは歴史的な調査メモであり、現行の実装手順の正本ではない。
+> 現行の実装は [DESIGN.md](../DESIGN.md) と [docs/design/](../docs/design/) を参照すること。
+> (例: 下記の `GetNumberOfFormats` / `GetHandlerProperty2` による走査は行わず、フォーマットごとの固定クラスIDで `CreateObject` を呼ぶ。)
+
 概要
 ----
 

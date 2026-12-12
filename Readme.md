@@ -6,7 +6,7 @@
 - パスと Stream の入出力、エントリ単位の進捗・キャンセル
 - 暗号化、文字コード指定、分割保存、バックアップと atomic save
 
-変更履歴は [CHANGELOG.md](CHANGELOG.md)、ビルド手順は [AGENTS.md](AGENTS.md)、内部構造は [DESIGN.md](DESIGN.md) を参照してください。
+変更履歴は [CHANGELOG.md](https://github.com/1llum1n4t1s/1llum1n4t1s.Sevenzip/blob/main/CHANGELOG.md)、ビルド手順は [AGENTS.md](https://github.com/1llum1n4t1s/1llum1n4t1s.Sevenzip/blob/main/AGENTS.md)、内部構造は [DESIGN.md](https://github.com/1llum1n4t1s/1llum1n4t1s.Sevenzip/blob/main/DESIGN.md) を参照してください。
 
 ## Usage
 
@@ -66,7 +66,7 @@ writer.Update(@"path\to\existing.zip", @"path\to\updated.zip");
 
 ## Upstream からの主な変更点
 
-COM Interop を `[GeneratedComInterface]`、P/Invoke を `[LibraryImport]` へ移行しています。版ごとの詳細は [CHANGELOG.md](CHANGELOG.md) を参照してください。
+COM Interop を `[GeneratedComInterface]`、P/Invoke を `[LibraryImport]` へ移行しています。版ごとの詳細は [CHANGELOG.md](https://github.com/1llum1n4t1s/1llum1n4t1s.Sevenzip/blob/main/CHANGELOG.md) を参照してください。
 
 - **Stream API**: `ArchiveReader(Stream, ...)`、`Extract(int, Stream)`、`Save(Stream)`、`Add(Stream, name)`、`Update(Stream, Stream, renameMap?)`。`leaveOpen` で所有権を制御します。Stream 保存では `VolumeSize` / `AtomicSave` は使えません。
 - **オプション**: `ArchiveOption.Encoding`（`CodePage` より優先）、`CustomParameters`（`mt=<N>` 等）、`IncludeEmptyDirectories`、`VolumeSize`（`dest.001`…）、`FlushToDisk`、`AtomicSave`（同一 NTFS ボリューム前提）、`KeepBackupOnUpdate`、`SkipInaccessibleFiles`。

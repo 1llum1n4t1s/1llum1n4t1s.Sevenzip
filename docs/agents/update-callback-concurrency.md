@@ -14,7 +14,7 @@ MT 圧縮（`ThreadCount > 1`）では `SetCompleted` が並行に呼ばれる�
 
 - `_completedLock` — `_maxCompletedBytes` / `Bytes`
 - `_stateLock` — `_streams` / `_tempDir`
-- `_openedIndex` — 最後に `GetStream` したエントリ（`Volatile`）。`ThreadLocal` にしない（`SetOperationResult_FromOtherThread_UsesLastOpenedEntry`、`WriterRegressionTest.Save_SevenZipMultiThread_FileEventsMatchEntries`）。
+- `_openedIndex` — 最後に `GetStream` したエントリ（`Volatile`）。`ThreadLocal` にしない（`SetOperationResult_FromOtherThread_UsesLastOpenedEntry`、`WriterRegressionTest.Save_SevenZipWithMultipleThreads_FiresEachFileEventPairInOrder`）。
 - 例外は `CallbackBase.PushException()` で積み、`Exceptions.Push` を直接呼ばない。
 
 解決済みインデックスを持つ呼び出し元は `Current(int)` を使う。`SetOperationResult` は開始時に index と entity をローカルへ確定する。失敗を `Exceptions` へ積み忘れると、`ThrowIfError` が利用者キャンセルと判定して `OperationCanceledException` になる。
