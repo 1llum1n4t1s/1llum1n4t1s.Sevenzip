@@ -218,6 +218,25 @@ internal class ReaderRegressionTest : FileFixture
 
     #region Path sanitization (R2 / R3)
 
+    /// <summary>
+    /// 予約デバイス名は、拡張子の有無にかかわらず先頭に "_" を付けて無害化される。
+    /// 上付き数字の COM¹ / LPT³ も、Microsoft の命名規則どおり予約名として扱う。
+    /// </summary>
+    [TestCase("CON", ExpectedResult = "_CON")]
+    [TestCase("com1.txt", ExpectedResult = "_com1.txt")]
+    [TestCase("COM¹", ExpectedResult = "_COM¹")]
+    [TestCase("lpt³.txt", ExpectedResult = "_lpt³.txt")]
+    [TestCase("COM²\\a", ExpectedResult = "_COM²\\a")]
+    [TestCase("COM4x", ExpectedResult = "COM4x")]
+    public string SafePath_ReservedDeviceNames_AreEscaped(string src) => new SafePath(src)
+    {
+        AllowParentDirectory  = false,
+        AllowDriveLetter      = false,
+        AllowCurrentDirectory = false,
+        AllowInactivation     = false,
+        AllowUnc              = false,
+    }.Value;
+
     /* --------------------------------------------------------------------- */
     ///
     /// SafePath_SegmentsEmptyAfterEscape_AreRemoved
