@@ -116,18 +116,55 @@ internal class UpdateCallbackProgressTest
 
     /// <summary>
     /// SetCompleted の並行呼び出し（ZIP Ultra 等のマルチスレッド圧縮を模擬）でも、
-    /// Bytes が後退せず、最終的に単調最大値へ収束する。
+    /// どのスレッドから見ても Bytes が後退せず、最終的に単調最大値へ収束する。
     /// </summary>
-    [Test]
+    /// <remarks>
+    /// 値の少ない 1 回の並行呼び出しでは、更新が lock 外へ出ていても競合が顕在化しない。
+    /// 各スレッドが後退（遅れた値）を混ぜた単調増加列を大量に投入し、呼び出しごとに
+    /// 自分が観測した Bytes が直前の観測値より小さくならないことを確かめる。
+    /// </remarks>
+    [Test, CancelAfter(60_000)]
     public void SetCompleted_ConcurrentCalls_RemainsMonotonicMax()
     {
-        using var cb = CreateCallback(1000);
+        const int threads = 8;
+        const int rounds  = 100_000;
+        const int total   = 1_000_000;
 
-        // 後退を含む値列を複数スレッドから同時投入する。SetCompleted 側のバッファは
-        // スレッドごとに確保し、テスト自体の race を排除する。
-        Parallel.ForEach(new long[] { 100, 700, 650, 900, 850, 300, 880, 200 }, value => SetCompleted(cb, value));
+        using var cb = CreateCallback(total);
+        var gate        = new Barrier(threads);
+        var regressions = 0;
+        var maximums    = new long[threads];
 
-        Assert.That(cb.Bytes, Is.EqualTo(900L));
+        var tasks = Enumerable.Range(0, threads).Select(t => Task.Factory.StartNew(() =>
+        {
+            var p = Marshal.AllocHGlobal(sizeof(long));
+            try
+            {
+                var random   = new Random(t);
+                var previous = 0L;
+                if (!gate.SignalAndWait(TimeSpan.FromSeconds(30))) return;
+
+                for (var i = 0; i < rounds; i++)
+                {
+                    // 基準値は単調増加し、そこから最大 5000 遅れた値（読み取りレースの後退）を混ぜる。
+                    var value = Math.Max(0L, (long)i * (total / rounds) - random.Next(0, 5000));
+                    if (value > maximums[t]) maximums[t] = value;
+
+                    Marshal.WriteInt64(p, value);
+                    _ = cb.SetCompleted(p);
+
+                    var observed = cb.Bytes;
+                    if (observed < previous) Interlocked.Increment(ref regressions);
+                    previous = observed;
+                }
+            }
+            finally { Marshal.FreeHGlobal(p); }
+        }, TaskCreationOptions.LongRunning)).ToArray();
+
+        Task.WaitAll(tasks);
+
+        Assert.That(regressions, Is.Zero);
+        Assert.That(cb.Bytes, Is.EqualTo(Math.Min(maximums.Max(), (long)total)));
     }
 
     #endregion

@@ -51,6 +51,9 @@ namespace Cube.FileSystem.SevenZip.Tests;
 [TestFixture]
 internal class ArchiveV2ApiTest : FileFixture
 {
+    /// <summary>基底型そのものではない（ブロックが危険な）同期コンテキストを模す。</summary>
+    private sealed class CapturedContext : SynchronizationContext { }
+
     #region Unsupported options
 
     /// <summary>Tar 形式の Save に VolumeSize を指定すると、NotSupportedException で拒否される。</summary>
@@ -333,12 +336,19 @@ internal class ArchiveV2ApiTest : FileFixture
         var query = new AsyncPasswordQuery(_ => Task.FromResult("secret"));
         var message = new QueryMessage<string, string>("test");
 
-        // NUnit 自身のコンテキスト (SafeSynchronizationContext) が捕捉されているため発火する
-        Assume.That(SynchronizationContext.Current, Is.Not.Null);
-        Assert.That(() => query.Request(message), Throws.TypeOf<InvalidOperationException>()
-            .With.Message.StartsWith("AsyncPasswordQuery.Request must not be called while a " +
-                "synchronization context is captured (detected: " +
-                SynchronizationContext.Current.GetType().FullName + ")."));
+        // 実行環境の既定コンテキストに頼らず、捕捉された状態をこのテストで明示的に作る
+        // （NUnit の実行方式によっては Current が null になり、検証が成立しなくなるため）。
+        var previous = SynchronizationContext.Current;
+        var context  = new CapturedContext();
+        SynchronizationContext.SetSynchronizationContext(context);
+        try
+        {
+            Assert.That(() => query.Request(message), Throws.TypeOf<InvalidOperationException>()
+                .With.Message.StartsWith("AsyncPasswordQuery.Request must not be called while a " +
+                    "synchronization context is captured (detected: " +
+                    context.GetType().FullName + ")."));
+        }
+        finally { SynchronizationContext.SetSynchronizationContext(previous); }
     }
 
     #endregion
