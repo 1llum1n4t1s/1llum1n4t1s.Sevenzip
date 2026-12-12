@@ -36,9 +36,6 @@ internal sealed class UpdatePlan
     /// <summary>
     /// 更新プラン内の1エントリを表す。
     /// </summary>
-    /// <remarks>
-    /// readonly struct にすることでスタック割り当てを保証し、ボックス化を回避する。
-    /// </remarks>
     internal readonly struct Entry
     {
         /// <summary>

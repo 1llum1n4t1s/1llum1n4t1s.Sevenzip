@@ -40,13 +40,15 @@ internal partial class ExtractCallback : PasswordCallback, IArchiveExtractCallba
     /// 指定した引数で ExtractCallback クラスの新しいインスタンスを初期化する。
     /// </summary>
     /// <param name="src">ソースアーカイブのパス（パスワードコールバックに渡す）。</param>
-    /// <param name="iterator">展開対象アイテムのイテレータ。</param>
+    /// <param name="items">アーカイブ内の全エントリ（アーカイブ index で解決する）。</param>
+    /// <param name="totalCount">展開対象の総アイテム数。</param>
     /// <param name="progress">進捗を報告するオブジェクト。</param>
-    public ExtractCallback(string src, ArchiveEnumerator iterator, IProgress<Report> progress) :
+    public ExtractCallback(string src, IReadOnlyList<ArchiveEntity> items, int totalCount,
+        IProgress<Report> progress) :
         base(src, progress)
     {
-        _iterator  = iterator;
-        TotalCount = iterator.Count;
+        _items     = items;
+        TotalCount = totalCount;
         TotalBytes = -1; // SetTotal で初期化されるまで未設定を示す -1
         Count      = 0;
         Bytes      = 0;
@@ -283,9 +285,10 @@ internal partial class ExtractCallback : PasswordCallback, IArchiveExtractCallba
     private ArchiveStreamWriter NewStream(uint index, AskMode mode)
     {
         // ソリッド書庫では、要求対象より前の同一ブロック内エントリにも kSkip で
-        // GetStream が呼ばれる。選択対象だけの前進イテレータをここで進めると、最初の
+        // GetStream が呼ばれる。選択対象だけを順に消費する方式では、最初の
         // kSkip で対象を消費してしまうため、アーカイブ index から直接解決する。
-        var e = _iterator.Get(index);
+        if (index >= (uint)_items.Count) throw new ArgumentOutOfRangeException(nameof(index));
+        var e = _items[(int)index];
         _current = e;
         _skipCurrent = false;
 
@@ -393,8 +396,8 @@ internal partial class ExtractCallback : PasswordCallback, IArchiveExtractCallba
     #endregion
 
     #region Fields
-    // 展開対象アイテムのイテレータ
-    private readonly ArchiveEnumerator _iterator;
+    // アーカイブ内の全エントリ
+    private readonly IReadOnlyList<ArchiveEntity> _items;
     // 直近の GetStream で解決したアーカイブエントリ
     private ArchiveEntity _current;
     // インデックス → 書き込みストリームのマップ（Finalize まで保持する）

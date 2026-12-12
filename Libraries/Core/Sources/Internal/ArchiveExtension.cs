@@ -34,32 +34,6 @@ internal static class ArchiveExtension
     #region Methods
 
     /// <summary>
-    /// 指定した ID に対応する情報を取得する。
-    /// </summary>
-    /// <typeparam name="T">取得する値の型。</typeparam>
-    /// <param name="src">7-zip コアオブジェクト。</param>
-    /// <param name="index">アーカイブ内のインデックス。</param>
-    /// <param name="pid">取得するプロパティ ID。</param>
-    /// <returns>
-    /// 指定した型にキャストできる場合はその値；
-    /// キャストできない場合は default(T)。
-    /// </returns>
-    /// <remarks>
-    /// 文字列型（VT_BSTR）を取得する場合はネイティブバッファが解放されない。
-    /// 文字列の取得には <see cref="GetString"/> を使用すること。
-    /// </remarks>
-    public static T Get<T>(this IInArchive src, int index, ItemPropId pid)
-    {
-        var pv = new PropVariant();
-        // 7-zip COM 経由でプロパティを PropVariant に取得する
-        src.GetProperty((uint)index, pid, ref pv);
-
-        var obj = pv.Object;
-        // 型が一致する場合はキャスト、一致しない場合は default を返す
-        return obj is T dest ? dest : default;
-    }
-
-    /// <summary>
     /// 文字列プロパティを取得し、PropVariant のネイティブバッファ（BSTR）を解放する。
     /// </summary>
     /// <param name="src">7-zip コアオブジェクト。</param>
@@ -67,7 +41,7 @@ internal static class ArchiveExtension
     /// <param name="pid">取得するプロパティ ID。</param>
     /// <returns>文字列値；存在しない場合は null。</returns>
     /// <remarks>
-    /// Get&lt;string&gt; では VT_BSTR の COM メモリが解放されずリークする。
+    /// PropVariant.Object は VT_BSTR の COM メモリを解放しないため、
     /// このメソッドは pv.Clear() を呼び出して確実にメモリを解放する。
     /// </remarks>
     public static string GetString(this IInArchive src, int index, ItemPropId pid)
@@ -93,8 +67,11 @@ internal static class ArchiveExtension
         var pv = new PropVariant();
         src.GetProperty((uint)index, pid, ref pv);
         // VT_UI4 または VT_UINT の場合のみ値を返す（それ以外は default）
-        return pv.VarType == VarEnum.VT_UI4 || pv.VarType == VarEnum.VT_UINT
+        var dest = pv.VarType == VarEnum.VT_UI4 || pv.VarType == VarEnum.VT_UINT
             ? pv.GetUInt32() : default;
+        // 期待外の型（BSTR 等）が返された場合のネイティブバッファも解放する
+        pv.Clear();
+        return dest;
     }
 
     /// <summary>
@@ -109,7 +86,9 @@ internal static class ArchiveExtension
         var pv = new PropVariant();
         src.GetProperty((uint)index, pid, ref pv);
         // VT_BOOL かつ値が非ゼロの場合のみ true を返す
-        return pv.VarType == VarEnum.VT_BOOL && pv.GetBool();
+        var dest = pv.VarType == VarEnum.VT_BOOL && pv.GetBool();
+        pv.Clear();
+        return dest;
     }
 
     /// <summary>
@@ -124,7 +103,9 @@ internal static class ArchiveExtension
         var pv = new PropVariant();
         src.GetProperty((uint)index, pid, ref pv);
         // VT_UI8 の場合のみ値を返す（それ以外は default）
-        return pv.VarType == VarEnum.VT_UI8 ? pv.GetUInt64() : default;
+        var dest = pv.VarType == VarEnum.VT_UI8 ? pv.GetUInt64() : default;
+        pv.Clear();
+        return dest;
     }
 
     /// <summary>
@@ -156,7 +137,9 @@ internal static class ArchiveExtension
         var pv = new PropVariant();
         src.GetProperty((uint)index, pid, ref pv);
         // PropVariant.GetFileTime() 内で VarType チェックを行い default を返す
-        return pv.GetFileTime();
+        var dest = pv.GetFileTime();
+        pv.Clear();
+        return dest;
     }
 
     /// <summary>
@@ -173,8 +156,8 @@ internal static class ArchiveExtension
     public static string GetPath(this IInArchive src, int index, string path)
     {
         // まず 7-zip からパスを取得する（GetString を使って BSTR メモリを解放する）。
-        // Get<string> は VT_BSTR のネイティブバッファを解放しないため、エントリ列挙の
-        // たびに 1 エントリ 1 BSTR がリークしていた（大量エントリの書庫で顕著）。
+        // PropVariant.Object 経由の取得は VT_BSTR のネイティブバッファを解放しないため、
+        // エントリ列挙のたびに 1 エントリ 1 BSTR がリークしていた（大量エントリの書庫で顕著）。
         var dest = src.GetString(index, ItemPropId.Path);
         if (dest.HasValue()) return dest; // 取得できた場合はそのまま返す
 

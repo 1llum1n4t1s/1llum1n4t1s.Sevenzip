@@ -33,20 +33,11 @@ internal sealed class ArchiveCollection : EnumerableBase<ArchiveEntity>, IReadOn
     #region Constructors
 
     /// <summary>
-    /// 指定したコントローラーで ArchiveCollection クラスの新しいインスタンスを初期化する。
+    /// フォーマット情報付きでコレクションを初期化する。
     /// </summary>
     /// <param name="core">7-zip COM コアオブジェクト。プロパティ取得に使用する。</param>
     /// <param name="count">アーカイブ内のアイテム数。</param>
     /// <param name="path">アーカイブファイルのパス。TAR 判定に使用する。</param>
-    public ArchiveCollection(IInArchive core, int count, string path)
-        : this(core, count, path, Format.Unknown) { }
-
-    /// <summary>
-    /// フォーマット情報付きでコレクションを初期化する。
-    /// </summary>
-    /// <param name="core">7-zip COM コアオブジェクト。</param>
-    /// <param name="count">アーカイブ内のアイテム数。</param>
-    /// <param name="path">アーカイブファイルのパス。</param>
     /// <param name="format">
     /// アーカイブフォーマット。<see cref="Format.Zip"/> の場合は <see cref="ZipArchiveEntity"/>
     /// インスタンスを返すように分岐する。
@@ -92,11 +83,11 @@ internal sealed class ArchiveCollection : EnumerableBase<ArchiveEntity>, IReadOn
             if (_cache[index] is null)
             {
                 // COM 経由でプロパティを取得し ArchiveEntitySource 経由で ArchiveEntity を生成する。
-                // using で囲んで PropVariant バッファを確実に解放する。
                 var src = new ArchiveEntitySource(_core, index, _path);
                 // Format.Zip の場合は ZIP 固有プロパティを持つ派生型を生成する。
-                // 派生型コンストラクタが base(src) 経由で src.Dispose() を呼ぶため
-                // ここでは using は使わず、生成側に所有権を委譲する。
+                // ArchiveEntity のコンストラクタ (派生型は base(src) 経由) が src.Dispose() を
+                // 呼んで PropVariant バッファを解放するため、ここでは using は使わず、
+                // 生成側に所有権を委譲する。
                 _cache[index] = _format == Format.Zip
                     ? new ZipArchiveEntity(src, _core, index)
                     : new ArchiveEntity(src);

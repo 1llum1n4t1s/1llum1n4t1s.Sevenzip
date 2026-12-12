@@ -54,25 +54,6 @@ internal static class CallbackExtension
 
     /* --------------------------------------------------------------------- */
     ///
-    /// CreateCancelException
-    ///
-    /// <summary>
-    /// Creates a new instance of the OperationCanceledException class
-    /// with the specified arguments.
-    /// </summary>
-    ///
-    /// <param name="src">Callback object.</param>
-    ///
-    /// <returns>Exception object.</returns>
-    ///
-    /* --------------------------------------------------------------------- */
-    public static OperationCanceledException GetCancelException(this CallbackBase src) =>
-        src.Exceptions.Count > 0 ?
-        new OperationCanceledException("", src.Exceptions.Pop()) :
-        new OperationCanceledException();
-
-    /* --------------------------------------------------------------------- */
-    ///
     /// ThrowIfError
     ///
     /// <summary>
@@ -106,7 +87,7 @@ internal static class CallbackExtension
             // で包むと呼び出し側にキャンセル扱いされ本当の失敗 (ディスク満杯・I/O エラー等) が
             // 握り潰される。失敗を保持したまま例外を投げ分ける。
             if (src.Exceptions.Count > 0) throw src.GetException(code);
-            throw src.GetCancelException();
+            throw new OperationCanceledException();
         }
         throw src.GetException(code);
     }

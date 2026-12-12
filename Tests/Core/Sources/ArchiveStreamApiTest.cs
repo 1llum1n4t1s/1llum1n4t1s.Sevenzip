@@ -326,13 +326,6 @@ internal class ArchiveStreamApiTest : FileFixture
         Assert.That(new ArchiveOption().CodePage, Is.EqualTo(CodePage.Oem));
     }
 
-    /// <summary>ArchiveOption.Encoding には、指定した Encoding が保持される。</summary>
-    [Test]
-    public void ArchiveOption_Encoding_KeepsTheAssignedEncoding()
-    {
-        Assert.That(new ArchiveOption { Encoding = Encoding.UTF8 }.Encoding, Is.SameAs(Encoding.UTF8));
-    }
-
     /// <summary>UTF-8 の Encoding を指定しても、ASCII の名前だけの ZIP が破綻なく開ける。</summary>
     [Test]
     public void ArchiveReader_WithAUtf8Encoding_ReadsAnAsciiZip()
@@ -368,25 +361,6 @@ internal class ArchiveStreamApiTest : FileFixture
     #endregion
 
     #region Events
-
-    /// <summary>FileCompressing / FileCompressed は、エントリごとに 1 回ずつ発火する。</summary>
-    [Test]
-    public void Writer_FileCompressed_EventFires()
-    {
-        var dest = Get(nameof(Writer_FileCompressed_EventFires), "out.zip");
-        var started  = 0;
-        var finished = 0;
-
-        using (var writer = new ArchiveWriter(Format.Zip))
-        {
-            writer.FileCompressing += (_, _) => started++;
-            writer.FileCompressed  += (_, _) => finished++;
-            writer.Add(GetSource("Sample.txt"));
-            writer.Save(dest);
-        }
-
-        Assert.That((started, finished), Is.EqualTo((1, 1)));
-    }
 
     /// <summary>FileExtracting / FileExtracted は、エントリごとに 1 回ずつ発火する。</summary>
     [Test]

@@ -27,9 +27,13 @@ namespace Cube.FileSystem.SevenZip;
 
 /// <summary>
 /// ファイル I/O に関する共通ヘルパー。
-/// <c>ArchiveWriter</c> と <c>UpdateCallback</c> で共有する <c>IsFileLocked</c> 判定と
-/// 1MB バッファサイズを集約する。
 /// </summary>
+/// <remarks>
+/// 展開先パスの安全性 (ルート外への出力と再解析ポイント経由の拒否、検証後に差し替えられない
+/// ようにするためのハンドル固定、<c>\\?\</c> 拡張パスへの変換) と、
+/// <c>ArchiveWriter</c> / <c>UpdateCallback</c> が使う I/O 補助
+/// (共有違反の判定、1MB のコピーバッファサイズ、ディスク同期フラッシュ、保存先の空き容量確認) を持つ。
+/// </remarks>
 internal static partial class FileSystemHelper
 {
     /// <summary>
@@ -334,7 +338,7 @@ internal static partial class FileSystemHelper
             throw new IOException($"Refusing to extract through reparse point: '{path}'.");
     }
 
-    private static string ToExtendedPath(string path)
+    internal static string ToExtendedPath(string path)
     {
         if (path.StartsWith(@"\\?\", StringComparison.Ordinal)) return path;
         return path.StartsWith(@"\\", StringComparison.Ordinal)
@@ -444,31 +448,33 @@ internal static partial class FileSystemHelper
         if (string.IsNullOrEmpty(workDir)) return;
         if (string.IsNullOrEmpty(referenceFile) || !File.Exists(referenceFile)) return;
 
+        // try の中は値の取得だけにする。取得失敗 (ファイル消失・ドライブ未準備等) は
+        // ベストエフォートで黙ってスキップし、容量不足の判定と例外の投入は try の外で行う。
+        long refSize;
+        long free;
+        string root;
         try
         {
-            var refSize = new FileInfo(referenceFile).Length;
-            var required = (long)(refSize * 1.1);
-            var root = Path.GetPathRoot(Path.GetFullPath(workDir));
+            refSize = new FileInfo(referenceFile).Length;
+            root = Path.GetPathRoot(Path.GetFullPath(workDir));
             if (string.IsNullOrEmpty(root)) return;
 
             var drive = new DriveInfo(root);
             if (!drive.IsReady) return;
-            var free = drive.AvailableFreeSpace;
-
-            if (free < required)
-            {
-                throw new IOException(
-                    $"Insufficient free space on '{root}'. Required {required:N0} bytes " +
-                    $"(1.1x of existing {refSize:N0} bytes), available {free:N0} bytes.");
-            }
-        }
-        catch (IOException)
-        {
-            throw; // 容量不足エラーはそのまま伝播
+            free = drive.AvailableFreeSpace;
         }
         catch
         {
             // DriveInfo 取得失敗等はベストエフォート無視
+            return;
+        }
+
+        var required = (long)(refSize * 1.1);
+        if (free < required)
+        {
+            throw new IOException(
+                $"Insufficient free space on '{root}'. Required {required:N0} bytes " +
+                $"(1.1x of existing {refSize:N0} bytes), available {free:N0} bytes.");
         }
     }
 }

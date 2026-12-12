@@ -130,20 +130,34 @@ internal sealed class SevenZipLibrary
         // アセンブリと同じディレクトリから 7z.dll を探す。
         // publish 済みや RuntimeIdentifier 指定ビルドではアセンブリ直下に配置される。
         var dir = GetType().Assembly.GetDirectoryName();
-        _handle = NativeMethods.LoadLibrary(Io.Combine(dir, "7z.dll"));
+        var p1 = Io.Combine(dir, "7z.dll");
+        var p2 = string.Empty;
+        _handle = NativeMethods.LoadLibrary(p1);
 
         // RID なしの dotnet build では NuGet の runtime asset resolution により
         // runtimes/{rid}/native/ サブディレクトリに配置される。フォールバックで探す。
         if (_handle.IsInvalid)
         {
             var rid = arch == Architecture.Arm64 ? "win-arm64" : "win-x64";
-            _handle = NativeMethods.LoadLibrary(Io.Combine(dir, "runtimes", rid, "native", "7z.dll"));
+            p2 = Io.Combine(dir, "runtimes", rid, "native", "7z.dll");
+            _handle = NativeMethods.LoadLibrary(p2);
         }
-        if (_handle.IsInvalid) throw new Win32Exception("LoadLibrary");
+        if (_handle.IsInvalid)
+        {
+            // 失敗コードは最後に試した LoadLibrary のもの (SetLastError = true)。
+            var err = Marshal.GetLastPInvokeError();
+            throw new Win32Exception(err,
+                $"Failed to load 7z.dll ({arch}). Tried: '{p1}', '{p2}'. {Marshal.GetPInvokeErrorMessage(err)}");
+        }
 
         // "CreateObject" エクスポート関数のアドレスを取得する
         _createObjectPtr = NativeMethods.GetProcAddress(_handle, "CreateObject");
-        if (_createObjectPtr == IntPtr.Zero) throw new Win32Exception("GetProcAddress");
+        if (_createObjectPtr == IntPtr.Zero)
+        {
+            var err = Marshal.GetLastPInvokeError();
+            throw new Win32Exception(err,
+                $"Failed to resolve 'CreateObject' in 7z.dll ({arch}). {Marshal.GetPInvokeErrorMessage(err)}");
+        }
     }
 
     #endregion
@@ -158,25 +172,11 @@ internal sealed class SevenZipLibrary
     public IInArchive GetInArchive(Format format) => GetArchive<IInArchive>(format.ToClassId());
 
     /// <summary>
-    /// 指定したクラス ID の InArchive オブジェクトを取得する。
-    /// </summary>
-    /// <param name="clsid">クラス ID。</param>
-    /// <returns>IInArchive オブジェクト。</returns>
-    public IInArchive GetInArchive(Guid clsid) => GetArchive<IInArchive>(clsid);
-
-    /// <summary>
     /// 指定したアーカイブフォーマットの OutArchive オブジェクトを取得する。
     /// </summary>
     /// <param name="format">アーカイブフォーマット。</param>
     /// <returns>IOutArchive オブジェクト。</returns>
     public IOutArchive GetOutArchive(Format format) => GetArchive<IOutArchive>(format.ToClassId());
-
-    /// <summary>
-    /// 指定したクラス ID の OutArchive オブジェクトを取得する。
-    /// </summary>
-    /// <param name="clsid">クラス ID。</param>
-    /// <returns>IOutArchive オブジェクト。</returns>
-    public IOutArchive GetOutArchive(Guid clsid) => GetArchive<IOutArchive>(clsid);
 
     /// <summary>
     /// COM オブジェクトに対して特定のインターフェースを QueryInterface で問い合わせる。
@@ -228,12 +228,6 @@ internal sealed class SevenZipLibrary
             Marshal.Release(unkPtr);
         }
     }
-
-    /// <summary>
-    /// 共有の StrategyBasedComWrappers インスタンスを返す。
-    /// </summary>
-    /// <returns>共有 ComWrappers インスタンス。</returns>
-    public static StrategyBasedComWrappers GetComWrappers() => s_comWrappers;
 
     /// <summary>
     /// UniqueInstance で生成した COM ラッパーを明示的に解放する。
@@ -389,25 +383,11 @@ internal sealed class SevenZipLibrary
         public IInArchive GetInArchive(Format format) => Library.GetInArchive(format);
 
         /// <summary>
-        /// 指定したクラス ID の InArchive オブジェクトを取得する。
-        /// </summary>
-        /// <param name="clsid">クラス ID。</param>
-        /// <returns>IInArchive オブジェクト。</returns>
-        public IInArchive GetInArchive(Guid clsid) => Library.GetInArchive(clsid);
-
-        /// <summary>
         /// 指定したアーカイブフォーマットの OutArchive オブジェクトを取得する。
         /// </summary>
         /// <param name="format">アーカイブフォーマット。</param>
         /// <returns>IOutArchive オブジェクト。</returns>
         public IOutArchive GetOutArchive(Format format) => Library.GetOutArchive(format);
-
-        /// <summary>
-        /// 指定したクラス ID の OutArchive オブジェクトを取得する。
-        /// </summary>
-        /// <param name="clsid">クラス ID。</param>
-        /// <returns>IOutArchive オブジェクト。</returns>
-        public IOutArchive GetOutArchive(Guid clsid) => Library.GetOutArchive(clsid);
 
         /// <summary>
         /// COM オブジェクトに対して特定のインターフェースを QueryInterface で問い合わせる。

@@ -20,7 +20,6 @@ using Cube.Text.Extensions;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Runtime.ExceptionServices;
 namespace Cube.FileSystem.SevenZip;
 
 /// <summary>
@@ -34,18 +33,16 @@ namespace Cube.FileSystem.SevenZip;
 /// (スレッドアフィニティは要求しない)。単純な非同期利用は一連の処理を Task.Run で包む。
 /// </para>
 /// <para>
-/// <b>スケーラビリティ注意</b>: 非常に大量のエントリ (10 万件超) を圧縮する場合、
-/// 7z.dll 内部のマルチスレッド圧縮が並行的に <c>GetStream</c> を呼ぶため、
-/// 同時オープンしている <see cref="System.IO.FileStream"/> ハンドル数が瞬間的に
-/// 数百〜数千に達する可能性がある。Windows のデフォルトプロセスハンドル上限
-/// (16,384) に近づく場合は <c>ThreadCount</c> を明示的に小さく設定するか、
-/// アーカイブを複数に分割することを検討する。
+/// <b>スケーラビリティ注意</b>: 保存中は新規・置換対象の入力ファイルを操作完了まで
+/// 開いたまま保持する。そのため同時に開く <see cref="System.IO.FileStream"/> ハンドル数と
+/// バッファメモリは対象ファイル数に比例し、<c>ThreadCount</c> では減らない。
+/// 大量のファイルは書庫を分けて保存すること。
 /// </para>
 /// <para>
 /// <b>並列実行注意</b>: 同一プロセス内で複数の <see cref="ArchiveWriter"/> を
-/// 同時に動作させることは現状サポートしていない (<c>SevenZipLibrary</c> の共有参照カウンタ
-/// と COM オブジェクト追跡が競合する可能性)。サーバーサイドでは 1 度に 1 つの
-/// 圧縮のみ実行するよう直列化すること。
+/// 同時に動作させることは現状サポートしていない。コールバックの同期は 1 つの圧縮操作の
+/// 内側だけを対象としており、複数インスタンスを跨いだ並行利用は検証していないため。
+/// サーバーサイドでは 1 度に 1 つの圧縮のみ実行するよう直列化すること。
 /// </para>
 /// <para>
 /// <b>パスワード変更 + rename 併用の注意</b>:
@@ -985,23 +982,22 @@ public sealed class ArchiveWriter : DisposableBase
             return;
         }
 
-        List<Exception> errors = null;
-        void Cleanup(Action action)
+        try
         {
-            try { action(); }
-            catch (Exception e) { (errors ??= []).Add(e); }
+            Cleanup.RunAll("Multiple resources failed to dispose.",
+                // _lib は ctor の Acquire 失敗時は null のため null 条件演算子で扱う。
+                () => _lib?.Dispose(),
+                // Add(Stream) で作成した一時ディレクトリを削除する。
+                () =>
+                {
+                    if (_streamTempDir is not null && Directory.Exists(_streamTempDir))
+                        Directory.Delete(_streamTempDir, recursive: true);
+                });
         }
-
-        // _lib は ctor の Acquire 失敗時は null のため null 条件演算子で扱う。
-        Cleanup(() => _lib?.Dispose());
-
-        // Add(Stream) で作成した一時ディレクトリを削除する。
-        if (_streamTempDir is not null && Directory.Exists(_streamTempDir))
-            Cleanup(() => Directory.Delete(_streamTempDir, recursive: true));
-        _streamTempDir = null;
-
-        if (errors is { Count: 1 }) ExceptionDispatchInfo.Capture(errors[0]).Throw();
-        if (errors is { Count: > 1 }) throw new AggregateException("Multiple resources failed to dispose.", errors);
+        finally
+        {
+            _streamTempDir = null;
+        }
     }
 
     #endregion
@@ -1150,7 +1146,16 @@ public sealed class ArchiveWriter : DisposableBase
     private void SaveAs(ArchiveStreamWriter outStream, IList<RawEntity> src, Format fmt,
         string destHint, IProgress<Report> progress)
     {
-        Invoke(cb =>
+        // 新規作成モードの UpdateCallback を生成する
+        var cb = new UpdateCallback(src, progress)
+        {
+            Destination    = destHint ?? string.Empty,
+            Password       = Options.Password,
+            OnFileStarted  = RaiseFileCompressing,
+            OnFileFinished = RaiseFileCompressed,
+        };
+
+        Cleanup.Run(() =>
         {
             // 新規アーカイブハンドラ / SetProperties 変数を先に宣言し、
             // setter.Invoke 中の例外でも確実に finally で解放できるよう外枠の try で囲む。
@@ -1168,19 +1173,15 @@ public sealed class ArchiveWriter : DisposableBase
             }, () => Cleanup.RunAll("Multiple archive resources failed to release.",
                 () => _lib.ReleaseComWrapper(setProps),
                 () => _lib.ReleaseComWrapper(archive)));
-            return code;
-        }, src, destHint, progress);
+
+            // GC が UpdateItems 完了前にコールバックを回収しないよう保持する
+            GC.KeepAlive(cb);
+
+            // 圧縮とコールバック破棄の両方が失敗しても元の失敗を保持する。
+            cb.ThrowIfError(code);
+        }, cb.Dispose);
     }
 
-
-    /// <summary>
-    /// VolumeArchiveStreamWriter を使って分割書き出しを行う。
-    /// </summary>
-    /// <remarks>
-    /// SaveAs とロジックは共通だが、第一引数が <see cref="ISequentialOutStream"/> 型となるため
-    /// 別メソッドに分離する。UpdateItems は実際には ISequentialOutStream を要求するため、
-    /// IOutStream 実装型（VolumeArchiveStreamWriter）を直接渡せる。
-    /// </remarks>
     /// <summary>
     /// 作成済みのアーカイブファイルを VolumeSize ごとに分割して
     /// basePath.001, basePath.002, ... に書き出す。
@@ -1253,7 +1254,7 @@ public sealed class ArchiveWriter : DisposableBase
         }
         finally
         {
-            System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
+            System.Buffers.ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
         }
 
         // 新しい分割の作成が成功するまでは旧上位ボリュームを保持する。
@@ -1344,7 +1345,7 @@ public sealed class ArchiveWriter : DisposableBase
     {
         var name = Io.GetBaseName(src);
         // 既に .tar で終わっている場合はそのまま使用する
-        return name.EndsWith(".tar", StringComparison.InvariantCultureIgnoreCase) ? name : $"{name}.tar";
+        return name.EndsWith(".tar", StringComparison.OrdinalIgnoreCase) ? name : $"{name}.tar";
     }
 
     /// <summary>
@@ -1399,14 +1400,6 @@ public sealed class ArchiveWriter : DisposableBase
     }
 
     /// <summary>
-    /// IncludeEmptyDirectories = false の場合、子孫を持たないディレクトリエントリを除外する。
-    /// </summary>
-    /// <remarks>
-    /// <see cref="_items"/> はフラット化済み（AddRecursive で親ディレクトリ → 子ファイルの順に
-    /// 登録される）のため、各ディレクトリ i について「i+1 以降に i.RelativeName を prefix とする
-    /// 非ディレクトリエントリが 1 件でも存在するか」を線形走査で判定する。
-    /// </remarks>
-    /// <summary>
     /// アーカイブ内の相対パスをサニタイズする (Zip Slip 生成側対策)。
     /// </summary>
     /// <remarks>
@@ -1427,6 +1420,12 @@ public sealed class ArchiveWriter : DisposableBase
         }.Value;
     }
 
+    /// <summary>
+    /// IncludeEmptyDirectories=false のとき、子孫ファイルを持たないディレクトリを除外する
+    /// (祖先集合による O(N×depth))。
+    /// </summary>
+    /// <param name="src">フィルタ対象のアイテム。</param>
+    /// <returns>フィルタ後のアイテム。除外が不要な場合は <paramref name="src"/> そのもの。</returns>
     private IList<RawEntity> FilterItems(IList<RawEntity> src)
     {
         if (Options.IncludeEmptyDirectories || src.Count == 0) return src;
@@ -1529,33 +1528,6 @@ public sealed class ArchiveWriter : DisposableBase
             RelativeName = src.RelativeName,
             Reason       = error,
         });
-    }
-
-    /// <summary>
-    /// UpdateCallback のインスタンスを生成して指定したコールバック関数を実行する。
-    /// </summary>
-    private void Invoke(Func<UpdateCallback, int> func,
-        IList<RawEntity> src, string dest, IProgress<Report> progress)
-    {
-        // 新規作成モードの UpdateCallback を生成する
-        var cb = new UpdateCallback(src, progress)
-        {
-            Destination    = dest ?? string.Empty,
-            Password       = Options.Password,
-            OnFileStarted  = RaiseFileCompressing,
-            OnFileFinished = RaiseFileCompressed,
-        };
-
-        Cleanup.Run(() =>
-        {
-            var code = func(cb);
-
-            // GC が UpdateItems 完了前にコールバックを回収しないよう保持する
-            GC.KeepAlive(cb);
-
-            // 圧縮とコールバック破棄の両方が失敗しても元の失敗を保持する。
-            cb.ThrowIfError(code);
-        }, cb.Dispose);
     }
 
     /// <summary>

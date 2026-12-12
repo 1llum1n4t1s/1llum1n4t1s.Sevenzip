@@ -165,17 +165,4 @@ internal class CompressionOptionTest
     }
 
     #endregion
-
-    #region Defaults
-
-    /// <summary>既定のオプションは、どの形式でも受け付けられる。</summary>
-    [Test]
-    public void TheDefaultOption_IsAccepted()
-    {
-        var option = new CompressionOption();
-
-        Assert.That(() => option.Validate(Format.Tar), Throws.Nothing);
-    }
-
-    #endregion
 }

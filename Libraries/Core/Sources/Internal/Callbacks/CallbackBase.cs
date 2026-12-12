@@ -16,7 +16,6 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 //
 /* ------------------------------------------------------------------------- */
-using Cube.Text.Extensions;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -217,10 +216,9 @@ internal abstract class CallbackBase : DisposableBase
     /// 詳細は <see cref="ArchiveReader"/> / <see cref="ArchiveWriter"/> の実装参照。
     /// </para>
     /// <para>
-    /// <b>注意:</b> <see cref="OutOfMemoryException"/> / <see cref="StackOverflowException"/>
-    /// 等の corrupted state exception も現状は catch される。将来的にこれらを再スローする
-    /// 挙動に変更する可能性があるため、呼び出し側は Exceptions スタックに積まれた例外の
-    /// 型をチェックして fatal 例外なら即座に再スローするのが望ましい。
+    /// <b>注意:</b> <see cref="OutOfMemoryException"/> / <see cref="AccessViolationException"/> /
+    /// <see cref="StackOverflowException"/> は <see cref="IsFatalException"/> で除外し、
+    /// 捕捉せず <see cref="Exceptions"/> にも積まずに呼び出し元へ伝播する。
     /// </para>
     /// </remarks>
     protected int Run(Func<int> func, ProgressState state, Func<Entity> entity)
@@ -263,15 +261,6 @@ internal abstract class CallbackBase : DisposableBase
         e is StackOverflowException;
 
     #endregion
-
-    /// <summary>
-    /// 2つのパスを結合する。
-    /// </summary>
-    /// <param name="s0">基準となるパス（空の場合は <paramref name="s1"/> をそのまま返す）。</param>
-    /// <param name="s1">結合するパス。</param>
-    /// <returns>結合されたパス。</returns>
-    protected string Combine(string s0, string s1) => !s0.HasValue() ? s1 : Io.Combine(s0, s1);
-
 
     /// <summary>
     /// 進捗報告の最小間隔 (ミリ秒)。

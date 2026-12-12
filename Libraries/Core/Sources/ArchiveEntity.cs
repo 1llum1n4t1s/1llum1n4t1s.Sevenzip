@@ -45,7 +45,7 @@ public class ArchiveEntity : Entity
     /// <param name="src">Source object.</param>
     ///
     /// <remarks>
-    /// 派生クラス（例: ZipArchiveEntity）からも呼び出せるよう protected internal とする。
+    /// 派生クラス（例: ZipArchiveEntity）からも呼び出せるよう internal とする。
     /// src は本メソッド内で Dispose される。
     /// </remarks>
     ///
@@ -58,7 +58,8 @@ public class ArchiveEntity : Entity
             Crc       = src.Crc;
             Encrypted = src.Encrypted;
 
-            // Unicode 判定: FullName == RawName かつ U+FFFD を含まない場合に true とみなす。
+            // Unicode 判定: FullName / RawName のいずれにも U+FFFD を含まない場合に true とみなす
+            // (FullName が空の場合も true)。
             // これは ZIP general purpose bit 11 の厳密な値ではないが、呼び出し側が
             // エンコーディングのフォールバック判定に使える実用的なヒューリスティックとなる。
             IsUnicodeText = ComputeIsUnicodeText(src.RawName, FullName);
@@ -145,8 +146,8 @@ public class ArchiveEntity : Entity
     //
     // CP437 / Shift_JIS 等のレガシーコードページを使う場合は、.NET Core では事前に
     // `System.Text.Encoding.RegisterProvider(CodePagesEncodingProvider.Instance)` の
-    // 呼び出しが必要です。本パッケージは System.Text.Encoding.CodePages を依存に持たないため、
-    // 利用者側で `System.Text.Encoding.CodePages` を参照してください。
+    // 呼び出しが必要です。CodePagesEncodingProvider は .NET 5 以降の共有フレームワークに
+    // 含まれるため、追加のパッケージ参照は不要で、利用者側で登録を呼び出すだけで足ります。
 
     #endregion
 

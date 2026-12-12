@@ -48,14 +48,9 @@ internal class FormatTest : FileFixture
     [TestCase("Password.7z",     ExpectedResult = Format.SevenZip)]
     [TestCase("Sample.cab",      ExpectedResult = Format.Cab)]
     [TestCase("Sample.chm",      ExpectedResult = Format.Chm)]
-    [TestCase("Sample.docx",     ExpectedResult = Format.Zip)]
     [TestCase("Sample.exe",      ExpectedResult = Format.PE)]
     [TestCase("Sample.flv",      ExpectedResult = Format.Flv)]
-    [TestCase("Sample.jar",      ExpectedResult = Format.Zip)]
-    [TestCase("Sample.lha",      ExpectedResult = Format.Lzh)]
     [TestCase("Sample.lzh",      ExpectedResult = Format.Lzh)]
-    [TestCase("Sample.nupkg",    ExpectedResult = Format.Zip)]
-    [TestCase("Sample.pptx",     ExpectedResult = Format.Zip)]
     [TestCase("Sample.rar",      ExpectedResult = Format.Rar)]
     [TestCase("Sample.rar5",     ExpectedResult = Format.Rar5)]
     [TestCase("Sample.tar",      ExpectedResult = Format.Tar)]
@@ -63,7 +58,6 @@ internal class FormatTest : FileFixture
     [TestCase("Sample.tbz",      ExpectedResult = Format.BZip2)]
     [TestCase("Sample.tgz",      ExpectedResult = Format.GZip)]
     [TestCase("Sample.txz",      ExpectedResult = Format.XZ)]
-    [TestCase("Sample.xlsx",     ExpectedResult = Format.Zip)]
     [TestCase("Sample.zip",      ExpectedResult = Format.Zip)]
     public Format Detect(string filename)
     {

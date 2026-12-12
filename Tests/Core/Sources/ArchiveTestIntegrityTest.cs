@@ -61,6 +61,8 @@ internal class ArchiveTestIntegrityTest : FileFixture
     /// <remarks>
     /// 7z のレイアウトは [32B 署名ヘッダ][packed streams][ヘッダ] の順なので、offset 36 は
     /// 確実に packed data 領域に入る。末尾のヘッダーは無傷なので、失敗は Test() で表面化する。
+    /// 対照 (無傷の同じ書庫・同じパスワードでは Test() が例外を投げず、検知が「常に例外」で
+    /// 空振りしていないこと) は <c>ArchiveReaderTest.Test</c> が担保する。
     /// </remarks>
     [TestCase("Password.7z")]
     [TestCase("PasswordHeader.7z")]
@@ -70,22 +72,6 @@ internal class ArchiveTestIntegrityTest : FileFixture
         using var reader = new ArchiveReader(src, "password");
 
         Assert.That(() => reader.Test(), Throws.TypeOf<EncryptionException>());
-    }
-
-    /// <summary>
-    /// 対照: 無傷の暗号化書庫では、同じ経路の Test() が例外を投げない
-    /// (破損の検知が「常に例外」で空振りしていないことの担保)。
-    /// </summary>
-    [TestCase("Password.7z")]
-    [TestCase("PasswordHeader.7z")]
-    public void AnIntactEncryptedArchive_PassesTheTest(string filename)
-    {
-        var src = Get(nameof(AnIntactEncryptedArchive_PassesTheTest), filename);
-        Io.CreateDirectory(Io.GetDirectoryName(src));
-        File.Copy(GetSource(filename), src, overwrite: true);
-        using var reader = new ArchiveReader(src, "password");
-
-        Assert.That(() => reader.Test(), Throws.Nothing);
     }
 
     /// <summary>

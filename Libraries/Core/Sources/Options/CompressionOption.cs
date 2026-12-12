@@ -120,7 +120,7 @@ public class CompressionOption : ArchiveOption
     /// VolumeSize
     ///
     /// <summary>
-    /// ボリューム分割サイズ (bytes) を取得する。0 以下の場合は分割なし（単一ファイル）。
+    /// ボリューム分割サイズ (bytes) を取得する。0 で分割なし（単一ファイル）、負値は <see cref="System.ArgumentOutOfRangeException"/>。
     /// </summary>
     /// <remarks>
     /// <para>
@@ -284,7 +284,7 @@ public class CompressionOption : ArchiveOption
     /// <para>
     /// <c>true</c> にすると、ライブラリ内部の 2 段試行
     /// (<c>FileShare.Read</c> → <c>FileShare.ReadWrite | FileShare.Delete</c>) で両方失敗した
-    /// ファイルを <see cref="ArchiveWriter._items"/> に追加せず、
+    /// ファイルを追加対象に含めず、
     /// <see cref="ArchiveWriter.FileSkipped"/> イベントを発火して呼び出し側に通知する。
     /// 1 ファイルアクセス不能で圧縮全体を死なせたくないデスクトップ GUI 用途で使う。
     /// </para>

@@ -201,18 +201,6 @@ internal struct PropVariant
     #region Create
 
     /// <summary>
-    /// 指定した bool 値で PropVariant の新しいインスタンスを生成する。
-    /// </summary>
-    /// <param name="value">設定する値。</param>
-    /// <returns>VT_BOOL 型の PropVariant オブジェクト。</returns>
-    public static PropVariant Create(bool value)
-    {
-        var dest = new PropVariant();
-        dest.Set(value);
-        return dest;
-    }
-
-    /// <summary>
     /// 指定した uint 値で PropVariant の新しいインスタンスを生成する。
     /// </summary>
     /// <param name="value">設定する値。</param>

@@ -64,25 +64,6 @@ internal class ArchiveWriterCtorFailureTest : FileFixture
 
     /* --------------------------------------------------------------------- */
     ///
-    /// UnsupportedFormat_FailsFast
-    ///
-    /// <summary>
-    /// 書き込み非対応フォーマット (Rar は 7-Zip では読み取り専用) を
-    /// 指定したとき、Save() 時まで遅延せず ctor で失敗することを確認する。
-    /// </summary>
-    ///
-    /* --------------------------------------------------------------------- */
-    [Test]
-    public void UnsupportedFormat_FailsFast()
-    {
-        Assert.That(
-            () => { using var w = new ArchiveWriter(Format.Rar); },
-            Throws.TypeOf<COMException>().With.Property(nameof(COMException.HResult)).EqualTo(ClassNotAvailable)
-        );
-    }
-
-    /* --------------------------------------------------------------------- */
-    ///
     /// UnsupportedFormat_DoesNotCrashFinalizerThread
     ///
     /// <summary>

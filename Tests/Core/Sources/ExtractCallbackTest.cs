@@ -384,7 +384,7 @@ internal class ExtractCallbackTest : FileFixture
 
             _reader = new ArchiveReader(new MemoryStream(archive.ToArray()));
             Progress = new RecordingProgress();
-            Callback = new ExtractCallback(string.Empty, new ArchiveEnumerator(_reader.Items), Progress)
+            Callback = new ExtractCallback(string.Empty, _reader.Items, _reader.Items.Count, Progress)
             {
                 Destination    = destination,
                 Filter         = filter,

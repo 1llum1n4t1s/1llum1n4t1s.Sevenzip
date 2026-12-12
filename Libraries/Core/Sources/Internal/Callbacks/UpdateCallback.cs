@@ -709,7 +709,7 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
     {
         var full = Path.GetFullPath(path);
         using var probe = Kernel32.NativeMethods.CreateFile(
-            ToExtendedPath(full),
+            FileSystemHelper.ToExtendedPath(full),
             FileReadAttributes,
             FileShareAll,
             IntPtr.Zero,
@@ -747,17 +747,6 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
                 $"Refusing to archive '{full}' because the opened file is not the file at that path " +
                 "(it may have been replaced by a link after it was added).");
         }
-    }
-
-    /// <summary>
-    /// 絶対パスを長いパス対応の拡張形式 (<c>\\?\</c>) に変換する。
-    /// </summary>
-    private static string ToExtendedPath(string path)
-    {
-        if (path.StartsWith(@"\\?\", StringComparison.Ordinal)) return path;
-        return path.StartsWith(@"\\", StringComparison.Ordinal)
-            ? @"\\?\UNC\" + path[2..]
-            : @"\\?\" + path;
     }
 
     /// <summary>

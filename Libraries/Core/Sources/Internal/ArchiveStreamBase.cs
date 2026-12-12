@@ -18,7 +18,6 @@
 /* ------------------------------------------------------------------------- */
 using System;
 using System.IO;
-using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Threading;
 namespace Cube.FileSystem.SevenZip;
@@ -108,11 +107,6 @@ internal class ArchiveStreamBase : DisposableBase
     }
 
     /// <summary>
-    /// COM 境界で HRESULT に変換された最初の Stream 例外を呼び出し元へ戻す。
-    /// </summary>
-    internal void ThrowIfError() => Volatile.Read(ref _error)?.Throw();
-
-    /// <summary>
     /// Stream I/O 例外の通知先を設定する。
     /// </summary>
     internal void SetErrorHandler(Action<Exception> errorHandler) => _errorHandler = errorHandler;
@@ -123,23 +117,21 @@ internal class ArchiveStreamBase : DisposableBase
     /// <remarks>
     /// 同じ入力 Stream を複数の操作 (open → 展開 → 展開 …) で使い回す場合に、操作ごとの
     /// callback へ例外を届けるために使う。<see cref="Capture"/> は最初の 1 件だけを通知する
-    /// (CompareExchange) ため、リセットしないと前回操作の例外が残って以降の失敗が
+    /// (Exchange) ため、リセットしないと前回操作で通知済みの状態が残って以降の失敗が
     /// 新しい callback へ通知されない。7z.dll の呼び出し中 (操作中) には呼ばないこと。
     /// </remarks>
     internal void ResetErrorHandler(Action<Exception> errorHandler)
     {
         _errorHandler = errorHandler;
-        Volatile.Write(ref _error, null);
+        Volatile.Write(ref _notified, 0);
     }
 
     /// <summary>
-    /// COM 境界を越えられない Stream 例外を保持し、HRESULT を返す。
+    /// COM 境界を越えられない Stream 例外を通知先へ渡し (最初の 1 件のみ)、HRESULT を返す。
     /// </summary>
     protected int Capture(Exception error)
     {
-        var captured = ExceptionDispatchInfo.Capture(error);
-        if (Interlocked.CompareExchange(ref _error, captured, null) is null)
-            _errorHandler?.Invoke(error);
+        if (Interlocked.Exchange(ref _notified, 1) == 0) _errorHandler?.Invoke(error);
         return error.HResult;
     }
 
@@ -168,6 +160,7 @@ internal class ArchiveStreamBase : DisposableBase
     #region Fields
     private readonly bool _dispose = true;
     private Action<Exception> _errorHandler;
-    private ExceptionDispatchInfo _error;
+    // 最初の 1 件を通知済みかどうか (0: 未通知, 1: 通知済み)
+    private int _notified;
     #endregion
 }

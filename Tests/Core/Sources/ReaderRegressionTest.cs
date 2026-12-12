@@ -469,7 +469,7 @@ internal class ReaderRegressionTest : FileFixture
     {
         using var reader = new ArchiveReader(GetSource("Password.7z"), "password");
         var target = reader.Items.First(e => !e.IsDirectory && e.Encrypted);
-        using var cb = new ExtractCallback(string.Empty, new ArchiveEnumerator(reader.Items), null)
+        using var cb = new ExtractCallback(string.Empty, reader.Items, reader.Items.Count, null)
         {
             Password = new PasswordQuery("password"),
         };

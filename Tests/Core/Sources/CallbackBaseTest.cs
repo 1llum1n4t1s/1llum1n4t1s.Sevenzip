@@ -167,17 +167,7 @@ internal class CallbackBaseTest
         Assert.That(actual, Is.EqualTo((int)SevenZipCode.UnknownError));
     }
 
-    /// <summary>致命的な例外 (OutOfMemoryException) は握り潰さず、そのまま呼び出し元へ伝える。</summary>
-    [Test]
-    public void AFatalException_IsNotCaught()
-    {
-        var callback = new CallbackProbe(new RecordingProgress());
-
-        Assert.Throws<OutOfMemoryException>(
-            () => callback.RunFunc(() => throw new OutOfMemoryException(), ProgressState.Start, Target));
-    }
-
-    /// <summary>致命的な例外は、Exceptions へ積まない。</summary>
+    /// <summary>致命的な例外 (OutOfMemoryException) は握り潰さず呼び出し元へ伝え、Exceptions へ積まない。</summary>
     [Test]
     public void AFatalException_IsNotPushed()
     {

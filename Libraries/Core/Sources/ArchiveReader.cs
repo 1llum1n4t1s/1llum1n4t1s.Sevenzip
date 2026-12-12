@@ -265,11 +265,13 @@ public sealed class ArchiveReader : DisposableBase
     ///
     /// <remarks>
     /// Stream 版コンストラクタの形式判定 (<see cref="FormatFactory.From(Stream)"/>) は
-    /// ここで null 検査と所有権処理の後に行う。コンストラクタ初期化子の引数で評価すると、
+    /// null 検査の後、try 内で行う。コンストラクタ初期化子の引数で評価すると、
     /// src が null のときに ArgumentNullException ではなく NullReferenceException になり、
     /// シーク不可 Stream で判定が失敗したときに leaveOpen=false で所有権を受け取った
-    /// Stream を誰も閉じなくなる。パス版は拡張子フォールバックを持つ
-    /// <see cref="FormatFactory.From(string)"/> の結果を従来どおり渡す。
+    /// Stream を誰も閉じなくなる。形式判定・Unknown 判定の失敗も、下の catch に集約した
+    /// 失敗時の後始末（所有権を受け取った Stream を閉じ、finalizer を抑止）へ流す。
+    /// パス版は拡張子フォールバックを持つ <see cref="FormatFactory.From(string)"/> の
+    /// 結果を従来どおり渡す。
     /// </remarks>
     ///
     /* --------------------------------------------------------------------- */
@@ -283,32 +285,16 @@ public sealed class ArchiveReader : DisposableBase
             throw new ArgumentNullException(nameof(src));
         }
 
-        Format format;
-        try { format = hint ?? FormatFactory.From(src); }
-        catch
-        {
-            // 形式判定の失敗 (シーク不可・読み取り失敗など) でも、所有権を受け取った
-            // Stream は閉じる。下の Unknown 判定・ctor 失敗時 catch と同じ方針。
-            if (dispose) { try { src.Dispose(); } catch { /* best effort */ } }
-            GC.SuppressFinalize(this);
-            throw;
-        }
-
-        if (format == Format.Unknown)
-        {
-            // ctor 失敗で this は孤児化する。所有権を受け取った Stream を閉じ、
-            // finalizer 不要を明示する (ctor cleanup の方針は下の catch コメント参照)。
-            if (dispose) { try { src.Dispose(); } catch { /* best effort */ } }
-            GC.SuppressFinalize(this);
-            throw new UnknownFormatException();
-        }
-
-        Source  = sourceHint ?? string.Empty;
-        Format  = format;
-        Options = options;
-        _password = password;
         try
         {
+            var format = hint ?? FormatFactory.From(src);
+            if (format == Format.Unknown) throw new UnknownFormatException();
+
+            Source  = sourceHint ?? string.Empty;
+            Format  = format;
+            Options = options;
+            _password = password;
+
             var lib = Hook(SevenZipLibrary.Acquire());
             _lib  = lib;
             _core = lib.GetInArchive(format);
@@ -322,31 +308,7 @@ public sealed class ArchiveReader : DisposableBase
             // Open() 前にコードページを設定する（7z.dll が ZIP ファイル名のデコードに使用）
             // ZIP 形式かつデフォルト（Oem かつ Encoding 未指定）以外の場合のみ SetProperties を呼ぶ
             if (format == Format.Zip && !options.IsDefaultCodePage())
-            {
-                ISetProperties setProps = null;
-                try
-                {
-                    setProps = lib.QueryInterface<ISetProperties>(_core);
-                    if (setProps is not null)
-                    {
-                        var codePage = options.ResolveCodePage();
-                        var keys = new[] { "cp" };
-                        var vals = new[] { PropVariant.Create(codePage) };
-                        var pin = GCHandle.Alloc(vals, GCHandleType.Pinned);
-                        try
-                        {
-                            var hr = setProps.SetProperties(keys, pin.AddrOfPinnedObject(), (uint)keys.Length);
-                            if (hr != 0) throw new IOException(
-                                $"コードページ {codePage} の設定に失敗しました (HRESULT: 0x{hr:X8})", hr);
-                        }
-                        finally { pin.Free(); }
-                    }
-                }
-                finally
-                {
-                    lib.ReleaseComWrapper(setProps);
-                }
-            }
+                ApplyCodePage(lib, _core, options);
 
             var cb = Hook(new OpenCallback(Source) { Password = _password });
             var ss = new ArchiveStreamReader(src, dispose);
@@ -389,8 +351,9 @@ public sealed class ArchiveReader : DisposableBase
             // ここで同期的に解放し、finalizer 自体を不要化する。
             var owned = _openStream is not null;
             try { Dispose(true); } catch { /* cleanup は best effort */ }
-            // OpenCallback.Streams へ追加する前に失敗した場合、src の所有権は
-            // まだ _disposable 系列に移っていないためここで直接閉じる。
+            // OpenCallback.Streams へ追加する前に失敗した場合（形式判定・Unknown 判定の
+            // 失敗を含む）、src の所有権はまだ _disposable 系列に移っていないため
+            // ここで直接閉じる。
             if (dispose && !owned) { try { src.Dispose(); } catch { /* best effort */ } }
             GC.SuppressFinalize(this);
             throw;
@@ -539,10 +502,9 @@ public sealed class ArchiveReader : DisposableBase
     {
         ThrowIfDisposed();
 
-        // IInArchive::Extract は昇順ソート済みのインデックス配列を要求し、ExtractCallback の
-        // エントリ解決も前進専用の列挙で行うため、非昇順や重複を含む配列をそのまま渡すと
-        // 対象を追い越して該当エントリが例外なく未展開のまま終わる。呼び出し側の配列を
-        // 破壊しないようコピーしてから正規化する。
+        // IInArchive::Extract は昇順ソート済みのインデックス配列を要求するため、非昇順や
+        // 重複を含む配列はそのまま渡さない。呼び出し側の配列を破壊しないようコピーして
+        // から正規化する。
         var indices = Normalize(src);
 
         // 7z.dll は渡された index を検査せず内部配列を参照する (7zExtract.cpp / ZipHandler.cpp)。
@@ -601,10 +563,8 @@ public sealed class ArchiveReader : DisposableBase
         if (outputs.Count == 0) return;
 
         // 展開対象の 7-zip インデックス配列を構築する（uint へ変換）。
-        // IInArchive::Extract は昇順ソート済みのインデックス配列を要求し、ExtractCallback の
-        // エントリ解決も前進専用の列挙で行うため、非昇順のまま渡すと対象を追い越して
-        // 該当エントリが例外なく未展開のまま終わる。Dictionary のキー列挙順は仕様上不定なので
-        // ここで必ず昇順へ正規化する。
+        // IInArchive::Extract は昇順ソート済みのインデックス配列を要求する。
+        // Dictionary のキー列挙順は仕様上不定なのでここで必ず昇順へ正規化する。
         var indices = new uint[outputs.Count];
         var i = 0;
         foreach (var key in outputs.Keys)
@@ -732,6 +692,42 @@ public sealed class ArchiveReader : DisposableBase
 
     /* --------------------------------------------------------------------- */
     ///
+    /// ApplyCodePage
+    ///
+    /// <summary>
+    /// Open() 前に ZIP のファイル名デコード用コードページを設定する。
+    /// </summary>
+    ///
+    /* --------------------------------------------------------------------- */
+    private static void ApplyCodePage(SevenZipLibrary.Lease lib, IInArchive core, ArchiveOption options)
+    {
+        ISetProperties setProps = null;
+        try
+        {
+            setProps = lib.QueryInterface<ISetProperties>(core);
+            if (setProps is not null)
+            {
+                var codePage = options.ResolveCodePage();
+                var keys = new[] { "cp" };
+                var vals = new[] { PropVariant.Create(codePage) };
+                var pin = GCHandle.Alloc(vals, GCHandleType.Pinned);
+                try
+                {
+                    var hr = setProps.SetProperties(keys, pin.AddrOfPinnedObject(), (uint)keys.Length);
+                    if (hr != 0) throw new IOException(
+                        $"コードページ {codePage} の設定に失敗しました (HRESULT: 0x{hr:X8})", hr);
+                }
+                finally { pin.Free(); }
+            }
+        }
+        finally
+        {
+            lib.ReleaseComWrapper(setProps);
+        }
+    }
+
+    /* --------------------------------------------------------------------- */
+    ///
     /// ThrowIfDisposed
     ///
     /// <summary>
@@ -758,9 +754,8 @@ public sealed class ArchiveReader : DisposableBase
     /// </summary>
     ///
     /// <remarks>
-    /// IInArchive::Extract は昇順ソート済みの配列を要求し、ExtractCallback のエントリ解決も
-    /// 前進専用の列挙で行うため、非昇順や重複があると対象を追い越して該当エントリが
-    /// 例外なく未展開のまま終わる。呼び出し側の配列は破壊しない。
+    /// IInArchive::Extract は昇順ソート済みの配列を要求するため、非昇順や重複を含む配列は
+    /// そのまま渡せない。呼び出し側の配列は破壊しない。
     /// </remarks>
     ///
     /* --------------------------------------------------------------------- */
@@ -794,11 +789,7 @@ public sealed class ArchiveReader : DisposableBase
     private ExtractCallback CreateCallback(string dest, uint[] src, IProgress<Report> progress,
         IReadOnlyDictionary<int, Stream> streamOutputs)
     {
-        var e = src is not null ?
-                new ArchiveEnumerator(Items, src) :
-                new ArchiveEnumerator(Items);
-
-        return new(Source, e, progress)
+        return new(Source, Items, src?.Length ?? Items.Count, progress)
         {
             Destination    = dest ?? string.Empty,
             Password       = _password,
