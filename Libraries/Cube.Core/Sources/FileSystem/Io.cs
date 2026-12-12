@@ -296,6 +296,21 @@ public static class Io
     /// <param name="dest">Destination path.</param>
     /// <param name="overwrite">Overwrite or not.</param>
     ///
+    /// <remarks>
+    /// When <paramref name="overwrite"/> is true and the destination exists, the
+    /// destination is first set aside, then replaced. If setting it aside fails
+    /// after the rename has completed, it is moved back and the original exception
+    /// is rethrown. If the move itself fails
+    /// before completing, the original destination is restored on a best-effort
+    /// basis (if the restore itself fails, the original file remains as a hidden
+    /// ".name.guid.bak" file next to the destination and the exception may be
+    /// replaced by the restore failure). If it fails
+    /// after the rename has completed (for example while resetting the
+    /// timestamps), the destination already holds the new content and cannot be
+    /// restored: the set-aside file is removed (ignoring failures), and the original
+    /// exception is rethrown. For a directory, the same rules apply to each file.
+    /// </remarks>
+    ///
     /* --------------------------------------------------------------------- */
     public static void Move(string src, string dest, bool overwrite)
     {
@@ -631,7 +646,17 @@ public static class Io
         var directory = Path.GetDirectoryName(fullDest) ??
             throw new IOException($"Could not resolve the destination directory: {dest}");
         var tmp = Combine(directory, $".{Path.GetFileName(fullDest)}.{Guid.NewGuid():n}.bak");
-        move(dest, tmp);
+        try
+        {
+            move(dest, tmp);
+        }
+        catch
+        {
+            // 退避の rename が完了した後のメタデータ再設定の失敗では、dest が退避先へ
+            // 移ったままになる。dest が無く退避先がある場合は元へ戻し、元の例外を伝播する。
+            if (!Exists(dest) && Exists(tmp)) TryMove(tmp, dest);
+            throw;
+        }
 
         try
         {
@@ -656,6 +681,15 @@ public static class Io
     {
         try { return !Exists(src) && Exists(dest); }
         catch { return false; }
+    }
+
+    /// <summary>
+    /// 元の例外を保つため、失敗を無視してファイルを移動する。
+    /// </summary>
+    private static void TryMove(string src, string dest)
+    {
+        try { MoveOrCopy(src, dest, _controller.Move); }
+        catch { /* best effort */ }
     }
 
     /// <summary>

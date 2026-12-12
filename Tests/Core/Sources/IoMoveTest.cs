@@ -182,6 +182,22 @@ internal class IoMoveTest : FileFixture
         Assert.That(File.ReadAllText(dest), Is.EqualTo("source"));
     }
 
+    /// <summary>宛先の退避後の時刻再設定に失敗しても、宛先は元の内容へ戻り、元の例外が伝わる。</summary>
+    [Test]
+    public void AFailureAfterSettingTheDestinationAside_RestoresTheDestination()
+    {
+        var (src, dest) = CreateFiles(nameof(AFailureAfterSettingTheDestinationAside_RestoresTheDestination));
+        Io.Configure(new BackupTimeFailureController());
+
+        var ex = Assert.Throws<IOException>(() => Io.Move(src, dest, true));
+
+        Assert.That(ex.Message, Is.EqualTo("backup time failed"));
+        Assert.That(File.ReadAllText(dest), Is.EqualTo("destination"));
+        Assert.That(File.ReadAllText(src), Is.EqualTo("source"));
+        Assert.That(Directory.GetFiles(Path.GetDirectoryName(dest)).OrderBy(e => e),
+            Is.EqualTo(new[] { dest, src }.OrderBy(e => e)));
+    }
+
     #endregion
 
     #region Helpers
@@ -214,6 +230,21 @@ internal class IoMoveTest : FileFixture
         public override void SetCreationTime(string path, System.DateTime time)
         {
             if (Path.GetFullPath(path) == Path.GetFullPath(dest)) throw new IOException("time failed");
+            base.SetCreationTime(path, time);
+        }
+    }
+
+    private sealed class BackupTimeFailureController : IoController
+    {
+        private bool _failed;
+
+        public override void SetCreationTime(string path, System.DateTime time)
+        {
+            if (!_failed && Path.GetFileName(path).EndsWith(".bak"))
+            {
+                _failed = true;
+                throw new IOException("backup time failed");
+            }
             base.SetCreationTime(path, time);
         }
     }
