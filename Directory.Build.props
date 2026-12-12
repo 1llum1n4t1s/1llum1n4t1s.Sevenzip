@@ -11,28 +11,19 @@
         <TargetFramework>net11.0-windows8</TargetFramework>
         <LangVersion>latest</LangVersion>
         <Optimize>true</Optimize>
-        <DisableImplicitNamespaceImports>true</DisableImplicitNamespaceImports>
         <EnableDefaultNoneItems>false</EnableDefaultNoneItems>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <IsAotCompatible>true</IsAotCompatible>
         <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
         <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-        <DefineConstants Condition=" '$(Configuration)' == 'Debug' ">DEBUG;TRACE</DefineConstants>
         <RepositoryUrl>https://github.com/1llum1n4t1s/1llum1n4t1s.Sevenzip</RepositoryUrl>
         <PackageProjectUrl>https://github.com/1llum1n4t1s/1llum1n4t1s.Sevenzip</PackageProjectUrl>
     </PropertyGroup>
     <!-- DocumentationFile は明示指定しない。この props は SDK が AssemblyName の既定値を
          設定する前に評価されるため、$(AssemblyName) が空へ展開されて `.xml`（ベース名なし）
          になってしまう。GenerateDocumentationFile=true だけ立てておけば、SDK 既定の
-         $(OutputPath)$(AssemblyName).xml が Platform 別 OutputPath に追従して正しく出力される。 -->
-    <PropertyGroup Condition=" '$(Platform)' == 'AnyCPU' ">
-        <OutputPath>bin\$(Configuration)\</OutputPath>
-    </PropertyGroup>
-    <PropertyGroup Condition=" '$(Platform)' == 'x64' ">
-        <OutputPath>bin\x64\$(Configuration)\</OutputPath>
-    </PropertyGroup>
-    <PropertyGroup Condition=" '$(Platform)' == 'arm64' ">
-        <OutputPath>bin\arm64\$(Configuration)\</OutputPath>
-    </PropertyGroup>
+         $(OutputPath)$(AssemblyName).xml が出力される。
+         OutputPath も指定しない。SDK 既定（bin\[Platform\]$(Configuration)\）が
+         Platform 別の出力先になる。 -->
 </Project>
