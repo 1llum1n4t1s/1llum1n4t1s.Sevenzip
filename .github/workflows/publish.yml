@@ -20,6 +20,8 @@ permissions:
 jobs:
   publish:
     runs-on: windows-latest
+    # ハングしたステップでランナーを占有し続けないよう上限を設ける (dependency-validation.yml と同値)
+    timeout-minutes: 45
     # workflow_dispatch からの誤実行防止は、最初の「Verify release tag and Version」step が
     # タグ以外の ref を無条件に拒否することで担保する。
     steps:
@@ -244,7 +246,8 @@ jobs:
       # 非 ASCII 名を含むアーカイブを扱うテストは ArchiveOption.CodePage を明示指定して
       # ホストの非 Unicode プログラム用コードページに依存しないようにしてある
       # (ArchiveReaderTest.TestCases のコメントと
-      #  Items_ExplicitCodePage_OverridesHostCodePage を参照)。
+      #  Items_ExplicitCodePage_ReadsExpectedNames / Items_WrongCodePage_DoesNotReadExpectedNames
+      #  を参照)。
       - name: Test
         run: dotnet test Tests/Core/Cube.FileSystem.SevenZip.Tests.csproj -c Release -p:Platform=AnyCPU --no-build --no-restore
 
