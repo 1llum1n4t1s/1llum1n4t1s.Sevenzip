@@ -4,7 +4,7 @@
 
 ## 目的とスコープ
 
-7-Zip の COM インターフェースを .NET 11 から使う Windows 専用ラッパーです。公開 API は `ArchiveReader` と `ArchiveWriter` で、パスと `Stream` の両方を入出力に使えます。対応アーキテクチャは x64 / arm64、managed assembly は AnyCPU で、RID に応じた `7z.dll` を NuGet に同梱します。SFX はスコープ外です。
+7-Zip の COM インターフェースを .NET 11 から使う Windows 専用ラッパーです。利用者向けの入口は `ArchiveReader` と `ArchiveWriter` で、パスと `Stream` の両方を入出力に使えます。対応アーキテクチャは x64 / arm64、managed assembly は AnyCPU で、RID に応じた `7z.dll` を NuGet に同梱します。SFX はスコープ外です。NuGet パッケージには、`ProjectReference`（`PrivateAssets="all"`）経由で `Cube.Core.dll` と XML doc も同梱されるため、`Cube.Core` の public 型も利用者から見えます。この面の削除・変更は破壊的変更として扱います。
 
 ## 詳細
 

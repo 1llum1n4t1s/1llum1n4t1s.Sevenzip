@@ -4,7 +4,7 @@
 
 ## プロジェクト概要
 
-7-Zip COM を使う .NET 11 向け圧縮・解凍ライブラリ。[Cube.FileSystem.SevenZip](https://github.com/cube-soft/cube.filesystem.sevenzip) のフォークで、NativeAOT 対応と本家 7z.dll の vendoring が主な変更点。NuGet ID は `1llum1n4t1s.Sevenzip`、**Windows x64 / arm64 専用**。公開 API は `ArchiveReader` と `ArchiveWriter`。SFX は v1.0.58 で削除済み。
+7-Zip COM を使う .NET 11 向け圧縮・解凍ライブラリ。[Cube.FileSystem.SevenZip](https://github.com/cube-soft/cube.filesystem.sevenzip) のフォークで、NativeAOT 対応と本家 7z.dll の vendoring が主な変更点。NuGet ID は `1llum1n4t1s.Sevenzip`、**Windows x64 / arm64 専用**。利用者向けの入口は `ArchiveReader` と `ArchiveWriter`（NuGet には `Cube.Core.dll` も同梱され、その public 型も見えるため、削除・変更は破壊的変更として扱う）。SFX は v1.0.58 で削除済み。
 
 ## 詳細
 

@@ -52,8 +52,12 @@ public class ArchiveOption
     /// </summary>
     /// <remarks>
     /// <b>Format.Zip 形式のみ有効</b>。他フォーマット (7z / Tar / Rar / GZip 等) は
-    /// 内部的に UTF-16 ネイティブのため、非既定値を指定すると
-    /// <see cref="ArgumentException"/> をスローする。
+    /// 内部的に UTF-16 ネイティブのため、非既定値を指定した場合の挙動は
+    /// <see cref="ArchiveReader"/> と <see cref="ArchiveWriter"/> で異なる。
+    /// <see cref="ArchiveReader"/> は <see cref="ArgumentException"/> をスローする。
+    /// <see cref="ArchiveWriter"/> は事前検査をせず、Zip 以外では 7z.dll へ "cp" を渡す。
+    /// 7z.dll が受け付けない形式 (実測: 7z / GZip / BZip2 / XZ。Tar に GZip / BZip2 / XZ 圧縮を指定した場合も同じ)
+    /// では、保存時に <see cref="System.IO.IOException"/> になる。圧縮なしの Tar だけは無視される。
     /// </remarks>
     ///
     /* --------------------------------------------------------------------- */
@@ -70,7 +74,7 @@ public class ArchiveOption
     /// <b>Format.Zip 形式のみ有効</b>。非 null の場合 <see cref="CodePage"/> より優先される。
     /// CP437 や Shift_JIS など <see cref="SevenZip.CodePage"/> enum に含まれない
     /// コードページを指定したい場合に使う（例: <c>Encoding.GetEncoding(437)</c>）。
-    /// 他フォーマットで指定した場合は <see cref="ArgumentException"/> をスローする。
+    /// 他フォーマットで指定した場合の挙動は <see cref="CodePage"/> と同じ。
     /// </remarks>
     /* --------------------------------------------------------------------- */
     public Encoding Encoding { get; init; }

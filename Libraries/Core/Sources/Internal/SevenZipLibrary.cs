@@ -47,9 +47,10 @@ namespace Cube.FileSystem.SevenZip;
 /// HashSet により <see cref="Lease.ReleaseComWrapper"/> の除去コストを O(1) に保つ。
 /// </para>
 /// <para>
-/// <b>並列実行の制約:</b> 同一プロセス内で複数の
-/// <see cref="ArchiveReader"/> / <see cref="ArchiveWriter"/> を並行して動作させることは
-/// <b>現状サポートしていない</b>。理由:
+/// <b>並列実行の制約:</b> 1 つの <see cref="ArchiveReader"/> / <see cref="ArchiveWriter"/>
+/// インスタンスを同時に触れるスレッドは 1 つだけである。同一プロセス内で複数のインスタンスを
+/// 並行して動作させることは <b>検証しておらず、保証しない</b>（共有ライブラリの借用・返却は
+/// <c>_lock</c> で保護されるため、これは借用の安全性ではなくネイティブ側とコールバックの挙動の話）。理由:
 /// </para>
 /// <list type="bullet">
 /// <item><description>
@@ -70,7 +71,8 @@ namespace Cube.FileSystem.SevenZip;
 /// <para>
 /// なお <c>_refCount</c> / <c>_tracked</c> 自体は <c>_lock</c> で保護されており、
 /// <c>_tracked.Remove</c> の成否で解放責任を一意化しているため二重 FinalRelease は起きない。
-/// つまり禁止の根拠はこれらのフィールドではなく、上記の未検証・未強制な部分にある。
+/// つまり複数インスタンスの並行利用を保証しない根拠は、これらのフィールドではなく、
+/// 上記の未検証・未強制な部分にある。
 /// </para>
 /// <para>
 /// サーバーサイドや GUI アプリでは <see cref="System.Threading.SemaphoreSlim"/> や

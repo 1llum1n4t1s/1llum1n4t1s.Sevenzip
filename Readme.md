@@ -75,7 +75,7 @@ COM Interop を `[GeneratedComInterface]`、P/Invoke を `[LibraryImport]` へ�
 - **非同期パスワード**: `AsyncPasswordQuery`。同期コンテキスト捕捉時はデッドロックガードが働き、安全な場合だけ `AllowBlockingOnCapturedContext = true` にします。
 - **安全性**: 展開先外への書き込みと再解析ポイント経由の差し替えを拒否し、Filter は Ordinal 比較です。破棄後の呼び出しは `ObjectDisposedException`、書き込み非対応形式はコンストラクタで例外になります。
 - **ロック中ファイル**: 共有読み取りできるファイルは `%TEMP%\SevenZip_{GUID}\` へ一時コピーして圧縮し、`Dispose` で削除します。完全排他ファイルは扱えません。
-- **ZIP の文字コード**: `CodePage` は展開時にも反映されます（7z 形式では無効）。Shift-JIS の ZIP は `CodePage.Japanese` を指定してください。
+- **ZIP の文字コード**: `CodePage` は展開時にも反映されます（Zip 以外では無効。Zip 以外で指定すると、読み取りは `ArgumentException`、書き込みは `IOException` になる形式があります）。Shift-JIS の ZIP は `CodePage.Japanese` を指定してください。
 
 ### 注意事項
 
