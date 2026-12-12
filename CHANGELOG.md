@@ -4,6 +4,15 @@ Git のバージョン記録・コミット差分と既存の変更履歴をも�
 
 ## 未リリース
 
+## [1.0.98] — 2026-12-13
+
+- **非推奨:** NuGet パッケージに同梱される `Cube.Core.dll` の public 型のうち、本ライブラリが使用していない 66 型（Arguments、Events、Messages の大半、Globalization、`Aggregator`、`PresentableBase`、`StreamProxy`、`PathComparer`、`Startup`、`HashCode` など）に `[Obsolete]` を付けました。利用している場合はコンパイル時に `CS0618` 警告が出るだけで、動作は変わりません。これらは将来のメジャーバージョンで削除する予定です。
+- ZIP エントリ名などのパスの無害化で、上付き数字の予約デバイス名（`COM¹`〜`COM³`、`LPT¹`〜`LPT³`）を予約名として扱うようにしました。該当する名前は先頭に `_` を付けた名前（例: `COM¹` → `_COM¹`）になるため、`ArchiveEntity.FullName` と `ArchiveWriter` が書庫へ保存する名前がこの場合だけ変わります。
+- 7z.dll が返す VT_BOOL（暗号化・ディレクトリ判定など）を、16 ビットの VARIANT_BOOL として下位 16 ビットだけで判定するようにしました。上位ビットに不定値が入っていても、false を true と読まなくなります。
+- `Io.Move(..., overwrite: true)` で、移動先の退避が済んだ後にメタデータの再設定が失敗した場合、移動先を元の内容へ戻して元の例外を伝えるようにしました（従来は退避先に残ったままでした）。
+- 進捗の `SetCompleted` 並行呼び出しの回帰テストを強化し、`Assume` で Inconclusive になりうるテストを明示的な前提設定に直しました。
+- `ArchiveOption.CodePage` / `Encoding` の doc に、Zip 以外を指定したときの挙動を実測に合わせて記載しました（読み取りは `ArgumentException`、書き込みは 7z / GZip / BZip2 / XZ と圧縮付き Tar で保存時に `IOException`、圧縮なしの Tar は無視）。挙動は変更していません。`Readme.md` と `SevenZipLibrary`・`Io.Move` の doc、`DESIGN.md` / `AGENTS.md` の「公開 API」の説明も実態に合わせて直しました。
+
 ## [1.0.97] — 2026-12-13
 
 - `Io.Move(..., overwrite: true)` で、移動の完了後に移動先の作成日時・更新日時の設定が失敗したとき、元の例外が別の `IOException` に置き換わり、退避ファイル（`.bak`）が残る問題を修正しました。元の例外をそのまま伝え、退避ファイルも残しません。
