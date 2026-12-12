@@ -31,7 +31,7 @@ jobs:
           # SDK は publish.yml と同じ版に完全固定する。浮動 (11.0.x) だと新しい SDK の公開時に
           # 暗黙参照の Microsoft.NET.ILLink.Tasks の版が変わり、packages.lock.json と食い違って
           # --locked-mode restore が失敗する。SDK を上げるときは両 workflow と lock を同時に更新する。
-          dotnet-version: 11.0.100
+          dotnet-version: 11.0.101
       - name: Restore
         run: |
           dotnet restore Cube.FileSystem.SevenZip.slnx --locked-mode

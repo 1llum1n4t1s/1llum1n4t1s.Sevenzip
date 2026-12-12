@@ -222,7 +222,7 @@ jobs:
           # SDK は dependency-validation.yml と同じ版に完全固定する。-Channel 指定の浮動だと
           # 新しい SDK の公開時に暗黙参照の Microsoft.NET.ILLink.Tasks の版が変わり、
           # packages.lock.json と食い違って --locked-mode restore でリリースが止まる。
-          & $installer -Version 11.0.100 -InstallDir $installRoot -NoPath
+          & $installer -Version 11.0.101 -InstallDir $installRoot -NoPath
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "DOTNET_ROOT=$installRoot" >> $env:GITHUB_ENV
           $installRoot >> $env:GITHUB_PATH
