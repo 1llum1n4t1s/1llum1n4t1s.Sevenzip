@@ -418,8 +418,8 @@ public static class Io
     /// </param>
     ///
     /// <param name="pattern">
-    /// The search string to match against the names of subdirectories
-    /// in path. This parameter can contain a combination of valid
+    /// The search string to match against the names of files in path.
+    /// This parameter can contain a combination of valid
     /// literal and wildcard characters, but doesn't support regular
     /// expressions.
     /// </param>
@@ -639,10 +639,32 @@ public static class Io
         }
         catch
         {
-            move(tmp, dest); // recover
+            // rename 自体が完了した後のメタデータ再設定の失敗では、dest は既に新内容へ置換済みで
+            // 復元できない (File.Move が「既に存在する」例外で元の例外を置換してしまう)。
+            // この場合は退避ファイルを整理するだけにして、元の例外を伝播する。
+            if (HasMoved(src, dest)) TryDelete(tmp);
+            else move(tmp, dest); // recover
             throw;
         }
         Delete(tmp);
+    }
+
+    /// <summary>
+    /// 移動が実体として完了しているか (移動元が無く移動先がある) を判定する。例外は投げない。
+    /// </summary>
+    private static bool HasMoved(string src, string dest)
+    {
+        try { return !Exists(src) && Exists(dest); }
+        catch { return false; }
+    }
+
+    /// <summary>
+    /// 元の例外を保つため、失敗を無視してファイルを削除する。
+    /// </summary>
+    private static void TryDelete(string path)
+    {
+        try { Delete(path); }
+        catch { /* best effort */ }
     }
 
     /* --------------------------------------------------------------------- */

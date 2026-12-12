@@ -78,16 +78,6 @@ internal class IoMoveTest : FileFixture
             $"The destination path already exists: {Path.Combine(dest, "collision.txt")}"));
     }
 
-    /// <summary>拒否されたフォルダーの移動は、移動元のフォルダーを残す。</summary>
-    [Test]
-    public void ARejectedFolderMove_KeepsTheSourceFolder()
-    {
-        var (src, dest) = CreateFolders(nameof(ARejectedFolderMove_KeepsTheSourceFolder));
-        Assert.Throws<IOException>(() => Io.Move(src, dest, false));
-
-        Assert.That(Directory.Exists(src), Is.True);
-    }
-
     /// <summary>拒否されたフォルダーの移動は、移動元のファイルの内容を変えない。</summary>
     [Test]
     public void ARejectedFolderMove_KeepsTheSourceContent()
@@ -168,17 +158,28 @@ internal class IoMoveTest : FileFixture
                 Path.Combine(directory, ".dest.txt.")) + "[0-9a-f]{32}\\.bak$"));
     }
 
-    /// <summary>移動元は、最後に宛先のパスへ移される。</summary>
+    /// <summary>移動後の宛先の時刻再設定に失敗しても、元の例外が伝わる。</summary>
     [Test]
-    public void TheSourceOfAnOverwritingMove_IsFinallyMovedToTheDestination()
+    public void AFailureToResetTheDestinationTimes_PropagatesTheOriginalException()
     {
-        var (src, dest) = CreateFiles(nameof(TheSourceOfAnOverwritingMove_IsFinallyMovedToTheDestination));
-        var controller = new RecordingIoController();
-        Io.Configure(controller);
+        var (src, dest) = CreateFiles(nameof(AFailureToResetTheDestinationTimes_PropagatesTheOriginalException));
+        Io.Configure(new TimeFailureController(dest));
 
-        Io.Move(src, dest, true);
+        var ex = Assert.Throws<IOException>(() => Io.Move(src, dest, true));
 
-        Assert.That(Path.GetFullPath(controller.Moves[1].Destination), Is.EqualTo(Path.GetFullPath(dest)));
+        Assert.That(ex.Message, Is.EqualTo("time failed"));
+    }
+
+    /// <summary>移動後の宛先の時刻再設定に失敗しても、宛先は移動元の内容のままで、退避ファイルを残さない。</summary>
+    [Test]
+    public void AFailureToResetTheDestinationTimes_LeavesOnlyTheNewDestination()
+    {
+        var (src, dest) = CreateFiles(nameof(AFailureToResetTheDestinationTimes_LeavesOnlyTheNewDestination));
+        Io.Configure(new TimeFailureController(dest));
+        Assert.Throws<IOException>(() => Io.Move(src, dest, true));
+
+        Assert.That(Directory.GetFiles(Path.GetDirectoryName(dest)), Is.EqualTo(new[] { dest }));
+        Assert.That(File.ReadAllText(dest), Is.EqualTo("source"));
     }
 
     #endregion
@@ -206,6 +207,15 @@ internal class IoMoveTest : FileFixture
         File.WriteAllText(Path.Combine(src, "collision.txt"), "source");
         File.WriteAllText(Path.Combine(dest, "collision.txt"), "destination");
         return (src, dest);
+    }
+
+    private sealed class TimeFailureController(string dest) : IoController
+    {
+        public override void SetCreationTime(string path, System.DateTime time)
+        {
+            if (Path.GetFullPath(path) == Path.GetFullPath(dest)) throw new IOException("time failed");
+            base.SetCreationTime(path, time);
+        }
     }
 
     private sealed class RecordingIoController : IoController
