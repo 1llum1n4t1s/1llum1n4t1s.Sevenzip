@@ -31,6 +31,7 @@ namespace Cube;
 /// </summary>
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public static class KeyValueEventArgs
 {
     #region Methods
@@ -88,6 +89,7 @@ public static class KeyValueEventArgs
 /// <param name="value">Value to use for the event.</param>
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class KeyValueEventArgs<TKey, TValue>(TKey key, TValue value) : ValueEventArgs<TValue>(value)
 {
     #region Properties
@@ -119,6 +121,7 @@ public class KeyValueEventArgs<TKey, TValue>(TKey key, TValue value) : ValueEven
 /// </summary>
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class KeyValueCancelEventArgs<TKey, TValue> : ValueCancelEventArgs<TValue>
 {
     #region Constructors
@@ -189,6 +192,7 @@ public class KeyValueCancelEventArgs<TKey, TValue> : ValueCancelEventArgs<TValue
 ///
 /* ------------------------------------------------------------------------- */
 [Serializable]
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public delegate void KeyValueEventHandler<TKey, TValue>(object sender, KeyValueEventArgs<TKey, TValue> e);
 
 /* ------------------------------------------------------------------------- */
@@ -201,6 +205,7 @@ public delegate void KeyValueEventHandler<TKey, TValue>(object sender, KeyValueE
 ///
 /* ------------------------------------------------------------------------- */
 [Serializable]
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public delegate void KeyValueCancelEventHandler<TKey, TValue>(object sender, KeyValueCancelEventArgs<TKey, TValue> e);
 
 #endregion

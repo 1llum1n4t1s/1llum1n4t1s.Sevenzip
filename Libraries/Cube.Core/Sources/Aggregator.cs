@@ -31,6 +31,7 @@ namespace Cube;
 /// </summary>
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public interface IAggregator
 {
     /* --------------------------------------------------------------------- */
@@ -66,6 +67,7 @@ public interface IAggregator
 /// </summary>
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public sealed class Aggregator : IAggregator
 {
     #region Constructors

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
-        <Description>Basic components to practice the MVVM pattern in application development.</Description>
+        <Description>Internal file-system and utility components of 1llum1n4t1s.Sevenzip (bundled with the package).</Description>
         <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
         <RootNamespace>Cube</RootNamespace>
         <IsPackable>false</IsPackable>

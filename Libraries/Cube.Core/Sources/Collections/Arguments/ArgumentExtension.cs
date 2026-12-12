@@ -27,6 +27,7 @@ namespace Cube.Collections;
 /// </summary>
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("Internal helper of the obsolete argument types.")]
 internal static class ArgumentExtension
 {
     /* --------------------------------------------------------------------- */

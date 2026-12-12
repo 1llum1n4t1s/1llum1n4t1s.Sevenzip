@@ -32,6 +32,7 @@ namespace Cube.Globalization;
 /// <seealso href="https://msdn.microsoft.com/ja-jp/library/cc392381.aspx" />
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public static class Locale
 {
     #region Constructors

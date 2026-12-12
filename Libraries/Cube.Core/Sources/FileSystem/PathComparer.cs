@@ -30,6 +30,7 @@ namespace Cube.FileSystem;
 /// </summary>
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class PathComparer : StringComparer
 {
     #region Constructors

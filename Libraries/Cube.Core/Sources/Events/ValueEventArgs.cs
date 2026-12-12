@@ -31,6 +31,7 @@ namespace Cube;
 /// </summary>
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public static class ValueEventArgs
 {
     #region Methods
@@ -104,6 +105,7 @@ public static class ValueEventArgs
 /// <param name="value">Value to use for the event.</param>
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class ValueEventArgs<T>(T value) : EventArgs
 {
     #region Properties
@@ -135,6 +137,7 @@ public class ValueEventArgs<T>(T value) : EventArgs
 /// </summary>
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class ValueCancelEventArgs<T> : CancelEventArgs
 {
     #region Constructors
@@ -206,6 +209,7 @@ public class ValueCancelEventArgs<T> : CancelEventArgs
 /// <param name="newer">Value after changed.</param>
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class ValueChangedEventArgs<T>(T older, T newer) : EventArgs
 {
     #region Properties
@@ -249,6 +253,7 @@ public class ValueChangedEventArgs<T>(T older, T newer) : EventArgs
 ///
 /* ------------------------------------------------------------------------- */
 [Serializable]
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public delegate void ValueEventHandler<T>(object sender, ValueEventArgs<T> e);
 
 /* ------------------------------------------------------------------------- */
@@ -261,6 +266,7 @@ public delegate void ValueEventHandler<T>(object sender, ValueEventArgs<T> e);
 ///
 /* ------------------------------------------------------------------------- */
 [Serializable]
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public delegate void ValueCancelEventHandler<T>(object sender, ValueCancelEventArgs<T> e);
 
 /* ------------------------------------------------------------------------- */
@@ -273,6 +279,7 @@ public delegate void ValueCancelEventHandler<T>(object sender, ValueCancelEventA
 ///
 /* ------------------------------------------------------------------------- */
 [Serializable]
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public delegate void ValueChangedEventHandler<T>(object sender, ValueChangedEventArgs<T> e);
 
 #endregion

@@ -33,6 +33,7 @@ namespace Cube;
 /// </summary>
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class DialogMessage : CancelMessage<DialogStatus>
 {
     #region Constructors
@@ -143,6 +144,7 @@ public class DialogMessage : CancelMessage<DialogStatus>
 /// </summary>
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public enum DialogIcon
 {
     /// <summary>The message box contains no symbols.</summary>
@@ -168,6 +170,7 @@ public enum DialogIcon
 /// </summary>
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public enum DialogButtons
 {
     /// <summary>The message box displays an OK button.</summary>
@@ -193,6 +196,7 @@ public enum DialogButtons
 /// </summary>
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public enum DialogStatus
 {
     /// <summary>The message box returns no result.</summary>
@@ -220,6 +224,7 @@ public enum DialogStatus
 /// </summary>
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public static class DialogStatusExtension
 {
     #region Methods

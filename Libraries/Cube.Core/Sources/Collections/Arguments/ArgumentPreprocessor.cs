@@ -31,6 +31,7 @@ namespace Cube.Collections;
 /// </summary>
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public interface IArgumentPreprocessor
 {
     /* --------------------------------------------------------------------- */
@@ -68,6 +69,7 @@ public interface IArgumentPreprocessor
 /// <seealso href="http://pubs.opengroup.org/onlinepubs/009696899/basedefs/xbd_chap12.html" />
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class PosixArgumentPreprocessor : IArgumentPreprocessor
 {
     /* --------------------------------------------------------------------- */
@@ -116,6 +118,7 @@ public class PosixArgumentPreprocessor : IArgumentPreprocessor
 /// <seealso href="https://www.gnu.org/prep/standards/html_node/Command_002dLine-Interfaces.html" />
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class GnuArgumentPreprocessor : PosixArgumentPreprocessor
 {
     /* --------------------------------------------------------------------- */
@@ -150,6 +153,7 @@ public class GnuArgumentPreprocessor : PosixArgumentPreprocessor
 /// </remarks>
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class DosArgumentPreprocessor : IArgumentPreprocessor
 {
     /* --------------------------------------------------------------------- */
@@ -200,6 +204,7 @@ public class DosArgumentPreprocessor : IArgumentPreprocessor
 /// </remarks>
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class WindowsArgumentPreprocessor : DosArgumentPreprocessor
 {
     /* --------------------------------------------------------------------- */

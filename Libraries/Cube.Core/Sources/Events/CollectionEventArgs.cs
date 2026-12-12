@@ -31,6 +31,7 @@ namespace Cube;
 /// </summary>
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public static class CollectionEventArgs
 {
     #region Methods
@@ -85,6 +86,7 @@ public static class CollectionEventArgs
 /// <param name="value">Value to use for the event.</param>
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class CollectionEventArgs<T>(IEnumerable<T> value) : ValueEventArgs<IEnumerable<T>>(value);
 
 #endregion
@@ -101,6 +103,7 @@ public class CollectionEventArgs<T>(IEnumerable<T> value) : ValueEventArgs<IEnum
 /// </summary>
 ///
 /* ------------------------------------------------------------------------- */
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class CollectionCancelEventArgs<T> : ValueCancelEventArgs<IEnumerable<T>>
 {
     #region Constructors
@@ -154,6 +157,7 @@ public class CollectionCancelEventArgs<T> : ValueCancelEventArgs<IEnumerable<T>>
 ///
 /* ------------------------------------------------------------------------- */
 [Serializable]
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public delegate void CollectionEventHandler<T>(object sender, CollectionEventArgs<T> e);
 
 /* ------------------------------------------------------------------------- */
@@ -166,6 +170,7 @@ public delegate void CollectionEventHandler<T>(object sender, CollectionEventArg
 ///
 /* ------------------------------------------------------------------------- */
 [Serializable]
+[System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public delegate void CollectionCancelEventHandler<T>(object sender, CollectionCancelEventArgs<T> e);
 
 #endregion
