@@ -18,6 +18,8 @@
 /* ------------------------------------------------------------------------- */
 using NUnit.Framework;
 using System;
+using System.Reflection;
+using System.Runtime.InteropServices;
 
 namespace Cube.FileSystem.SevenZip.Tests;
 
@@ -81,6 +83,49 @@ class SevenZipLibraryLeaseTest
         old2.Dispose();
 
         Assert.That(CountItemsOfANewArchive(new1), Is.EqualTo(0u));
+    }
+
+    /// <summary>finalizer 経路の返却で世代の参照が尽きたら、モジュールハンドルは以後解放されない状態になる。</summary>
+    [Test]
+    public void ReleaseFromFinalizer_OfTheLastLease_NeverUnloadsTheModule()
+    {
+        DrainFinalizers();
+        var lease = SevenZipLibrary.Acquire();
+        var handle = HandleOf(lease);
+
+        lease.ReleaseFromFinalizer();
+
+        Assert.That(handle.IsClosed, Is.True);
+    }
+
+    /// <summary>finalizer 経路の返却の後、残りの借用を Dispose して参照が尽きても、モジュールは解放されない。</summary>
+    [Test]
+    public void DisposingTheLastLease_AfterAFinalizerReturn_NeverUnloadsTheModule()
+    {
+        DrainFinalizers();
+        var finalized = SevenZipLibrary.Acquire();
+        var disposed = SevenZipLibrary.Acquire();
+        var handle = HandleOf(disposed);
+
+        finalized.ReleaseFromFinalizer();
+        disposed.Dispose();
+
+        Assert.That(handle.IsClosed, Is.True);
+    }
+
+    /// <summary>他のテストが手放し忘れた借用を先に返却させる。</summary>
+    private static void DrainFinalizers()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+    }
+
+    /// <summary>借用元の世代が持つモジュールハンドルを取り出す。</summary>
+    private static SafeHandle HandleOf(SevenZipLibrary.Lease lease)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var library = typeof(SevenZipLibrary.Lease).GetField("_library", flags).GetValue(lease);
+        return (SafeHandle)typeof(SevenZipLibrary).GetField("_handle", flags).GetValue(library);
     }
 
     /// <summary>Lease から Zip の COM オブジェクトを作り、開く前のアイテム数を返す。</summary>

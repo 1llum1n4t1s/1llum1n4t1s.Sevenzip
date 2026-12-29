@@ -17,11 +17,11 @@
 /* ------------------------------------------------------------------------- */
 using Cube.Tests.Fixtures;
 using NUnit.Framework;
+using System;
 using System.IO;
 using System.Linq;
 namespace Cube.FileSystem.SevenZip.Tests;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ArchiveWriterRegressionTest
 ///
@@ -29,13 +29,11 @@ namespace Cube.FileSystem.SevenZip.Tests;
 /// ArchiveWriter の回帰テスト。
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [TestFixture]
 internal class ArchiveWriterRegressionTest : FileFixture
 {
     #region Tests
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ATarSavedOverALongerStream_HasTheLengthOfATarSavedOverAnEmptyOne
     ///
@@ -44,7 +42,6 @@ internal class ArchiveWriterRegressionTest : FileFixture
     /// 新しい MemoryStream へ保存した長さと一致することで確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void ATarSavedOverALongerStream_HasTheLengthOfATarSavedOverAnEmptyOne()
     {
@@ -59,7 +56,6 @@ internal class ArchiveWriterRegressionTest : FileFixture
         Assert.That(reused.Length, Is.EqualTo(fresh.Length));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ATarSavedOverALongerStream_ReadsBackTheEntry
     ///
@@ -68,7 +64,6 @@ internal class ArchiveWriterRegressionTest : FileFixture
     /// 持つ TAR として読み戻せること。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void ATarSavedOverALongerStream_ReadsBackTheEntry()
     {
@@ -84,7 +79,6 @@ internal class ArchiveWriterRegressionTest : FileFixture
             Is.EqualTo(new[] { "sample.txt:13" }));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ATarSavedOverALongerStream_IsReadAsTar
     ///
@@ -92,7 +86,6 @@ internal class ArchiveWriterRegressionTest : FileFixture
     /// 既存データより短い TAR を保存した Stream の形式が TAR と判定されること。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void ATarSavedOverALongerStream_IsReadAsTar()
     {
@@ -107,7 +100,6 @@ internal class ArchiveWriterRegressionTest : FileFixture
         Assert.That(reader.Format, Is.EqualTo(Format.Tar));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// APrematureEndOfTheSource_ThrowsEndOfStreamException
     ///
@@ -115,7 +107,6 @@ internal class ArchiveWriterRegressionTest : FileFixture
     /// 分割元が想定より早く終端に達した場合に無限ループしないこと。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void APrematureEndOfTheSource_ThrowsEndOfStreamException()
     {
@@ -126,11 +117,114 @@ internal class ArchiveWriterRegressionTest : FileFixture
             Throws.TypeOf<EndOfStreamException>());
     }
 
+    ///
+    /// ASaveOverALongerStream_LeavesNoStaleTail
+    ///
+    /// <summary>
+    /// TAR 以外の形式でも、長い Stream へ保存したとき古い末尾を残さないこと。
+    /// </summary>
+    ///
+    [TestCase(Format.SevenZip)]
+    [TestCase(Format.Zip)]
+    [TestCase(Format.GZip)]
+    [TestCase(Format.BZip2)]
+    [TestCase(Format.XZ)]
+    public void ASaveOverALongerStream_LeavesNoStaleTail(Format format)
+    {
+        using var fresh = new MemoryStream();
+        SaveSample(format, fresh);
+
+        using var reused = new MemoryStream();
+        reused.Write(new byte[2 * 1024 * 1024]);
+        reused.Position = 0;
+        SaveSample(format, reused);
+
+        Assert.That(reused.Length, Is.EqualTo(fresh.Length));
+    }
+
+    ///
+    /// AnUpdateOverALongerStream_LeavesNoStaleTail
+    ///
+    /// <summary>
+    /// 別の長い Stream へ Update したとき、古い末尾を残さないこと。
+    /// </summary>
+    ///
+    [Test]
+    public void AnUpdateOverALongerStream_LeavesNoStaleTail()
+    {
+        using var source = new MemoryStream();
+        SaveSample(Format.SevenZip, source);
+        using var writer = new ArchiveWriter(Format.SevenZip);
+        writer.Add(GetSource("Sample.txt"), "added.txt");
+
+        using var fresh = new MemoryStream();
+        source.Position = 0;
+        writer.Update(source, fresh);
+
+        using var reused = new MemoryStream();
+        reused.Write(new byte[2 * 1024 * 1024]);
+        reused.Position = 0;
+        source.Position = 0;
+        writer.Update(source, reused);
+
+        Assert.That(reused.Length, Is.EqualTo(fresh.Length));
+    }
+
+    ///
+    /// ASaveFromAnOffset_KeepsTheDataBeforeIt
+    ///
+    /// <summary>
+    /// 途中の位置から保存した場合、その手前のデータは残し、後ろの古い末尾だけを
+    /// 切り詰めること。
+    /// </summary>
+    ///
+    [Test]
+    public void ASaveFromAnOffset_KeepsTheDataBeforeIt()
+    {
+        using var fresh = new MemoryStream();
+        SaveSample(Format.GZip, fresh);
+
+        using var reused = new MemoryStream();
+        reused.Write(new byte[2 * 1024 * 1024]);
+        reused.Position = 100;
+        SaveSample(Format.GZip, reused);
+
+        Assert.That(reused.Length, Is.EqualTo(100 + fresh.Length));
+    }
+
+    ///
+    /// ASaveToAStreamThatCannotBeTruncated_Succeeds
+    ///
+    /// <summary>
+    /// SetLength に対応しない Stream への保存は、失敗にしないこと。
+    /// </summary>
+    ///
+    [Test]
+    public void ASaveToAStreamThatCannotBeTruncated_Succeeds()
+    {
+        using var dest = new FixedLengthStream();
+        dest.Write(new byte[2 * 1024 * 1024]);
+        dest.Position = 0;
+
+        Assert.That(() => SaveSample(Format.GZip, dest), Throws.Nothing);
+    }
+
     #endregion
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
+    private void SaveSample(Format format, Stream dest)
+    {
+        using var writer = new ArchiveWriter(format);
+        writer.Add(GetSource("Sample.txt"), "sample.txt");
+        writer.Save(dest);
+    }
+
+    private sealed class FixedLengthStream : MemoryStream
+    {
+        public override void SetLength(long value) => throw new NotSupportedException();
+    }
+
     ///
     /// SaveSampleTar
     ///
@@ -138,7 +232,6 @@ internal class ArchiveWriterRegressionTest : FileFixture
     /// Sample.txt を "sample.txt" として TAR 形式で保存する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private void SaveSampleTar(Stream dest)
     {
         using var writer = new ArchiveWriter(Format.Tar);

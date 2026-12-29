@@ -132,15 +132,8 @@ internal static partial class FileSystemHelper
                 IntPtr.Zero
             );
             ThrowIfInvalid(file, output);
-            // 親ハンドルは削除・改名を防ぐが、作成直後の空の親ディレクトリを junction 化する
-            // (FSCTL_SET_REPARSE_POINT) ことまでは防げない。その場合 CreateFile は親経路の
-            // 再解析ポイントを辿り、展開先外へファイルを作りうる。書き込み (SetLength を含む)
-            // の前に、開いたハンドルの実体が展開先 root の実体配下にあることを確認する。
-            // 外れた場合は削除しない: 削除はパス経由で行うため、差し替えられた経路の先
-            // (展開先外の既存ファイル) を消す恐れがある。OpenAlways で展開先外に空ファイルが
-            // 作成済みの可能性は残る (既知の制約)。ハンドルは finally で閉じる。
             ThrowIfOutsideRoot(handles[0], file, output);
-            ThrowIfReparsePoint(output);
+            ThrowIfReparsePoint(file, output);
 
             var stream = new ExtractionFileStream(file, handles);
             file = null;
@@ -166,6 +159,10 @@ internal static partial class FileSystemHelper
     /// <summary>
     /// 展開済みパスを再解析ポイント競合から固定した状態で属性設定を実行します。
     /// </summary>
+    /// <remarks>
+    /// 他のプロセスが対象を排他で開いている場合と、対象の読み取りが拒否されている場合は、展開を失敗させないように
+    /// 共有判定を受けないアクセス権 0 で開く。この場合、対象の改名は防げないことがある。
+    /// </remarks>
     public static void ApplyExtractionAttributes(string root, string relativePath, Action<string> action)
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -178,23 +175,19 @@ internal static partial class FileSystemHelper
         SafeFileHandle target = null;
         try
         {
-            target = NativeMethods.CreateFile(
-                ToExtendedPath(output),
-                AccessNone,
-                ShareRead | ShareWrite,
-                IntPtr.Zero,
-                OpenExisting,
-                FileFlagBackupSemantics | FileFlagOpenReparsePoint,
-                IntPtr.Zero
-            );
+            target = OpenAttributeTarget(output, FileReadData, out var error);
+            if (target.IsInvalid && error is (ErrorSharingViolation or ErrorAccessDenied))
+            {
+                target.Dispose();
+                target = OpenAttributeTarget(output, AccessNone, out error);
+            }
             if (target.IsInvalid)
             {
-                var error = Marshal.GetLastPInvokeError();
                 if (error is ErrorFileNotFound or ErrorPathNotFound) return;
                 throw new Win32Exception(error, $"Failed to lock extraction path: '{output}'.");
             }
 
-            ThrowIfReparsePoint(output);
+            ThrowIfReparsePoint(target, output);
             action(output);
         }
         finally
@@ -202,6 +195,21 @@ internal static partial class FileSystemHelper
             target?.Dispose();
             Dispose(handles);
         }
+    }
+
+    private static SafeFileHandle OpenAttributeTarget(string path, uint access, out int error)
+    {
+        var dest = NativeMethods.CreateFile(
+            ToExtendedPath(path),
+            access,
+            ShareRead | ShareWrite,
+            IntPtr.Zero,
+            OpenExisting,
+            FileFlagBackupSemantics | FileFlagOpenReparsePoint,
+            IntPtr.Zero
+        );
+        error = dest.IsInvalid ? Marshal.GetLastPInvokeError() : 0;
+        return dest;
     }
 
     private static List<SafeFileHandle> LockDirectoryChain(string root, string target, bool create)
@@ -288,7 +296,6 @@ internal static partial class FileSystemHelper
                 var error = Marshal.GetLastPInvokeError();
                 throw new Win32Exception(error, "Failed to resolve the final path of an extraction handle.");
             }
-            // バッファ不足時は終端 NUL を含む必要サイズが返る
             if (length < size) return new string(buffer, 0, (int)length);
             size = length + 1;
         }
@@ -301,11 +308,15 @@ internal static partial class FileSystemHelper
     /// <summary>
     /// 再解析ポイントを辿らずにディレクトリを開き、削除・改名を許可しないハンドルを返す。
     /// </summary>
+    /// <remarks>
+    /// アクセス権 0 のハンドルは共有判定に加わらず改名・削除を防げないため、
+    /// FILE_LIST_DIRECTORY を要求する。
+    /// </remarks>
     internal static SafeFileHandle OpenDirectory(string path)
     {
         var handle = NativeMethods.CreateFile(
             ToExtendedPath(path),
-            AccessNone,
+            FileListDirectory,
             ShareRead | ShareWrite,
             IntPtr.Zero,
             OpenExisting,
@@ -315,7 +326,7 @@ internal static partial class FileSystemHelper
         try
         {
             ThrowIfInvalid(handle, path);
-            ThrowIfReparsePoint(path);
+            ThrowIfReparsePoint(handle, path);
             return handle;
         }
         catch
@@ -332,9 +343,9 @@ internal static partial class FileSystemHelper
         throw new Win32Exception(error, $"Failed to lock extraction path: '{path}'.");
     }
 
-    private static void ThrowIfReparsePoint(string path)
+    private static void ThrowIfReparsePoint(SafeFileHandle handle, string path)
     {
-        if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+        if ((File.GetAttributes(handle) & FileAttributes.ReparsePoint) != 0)
             throw new IOException($"Refusing to extract through reparse point: '{path}'.");
     }
 
@@ -374,6 +385,8 @@ internal static partial class FileSystemHelper
     }
 
     private const uint AccessNone = 0;
+    private const uint FileReadData = 0x00000001;
+    private const uint FileListDirectory = 0x00000001;
     private const uint GenericWrite = 0x40000000;
     private const uint ShareNone = 0;
     private const uint ShareRead = 0x00000001;
@@ -387,6 +400,8 @@ internal static partial class FileSystemHelper
     private const uint VolumeNameNt = 0x2;
     private const int ErrorFileNotFound = 2;
     private const int ErrorPathNotFound = 3;
+    private const int ErrorAccessDenied = 5;
+    private const int ErrorSharingViolation = 32;
 
     /// <summary>
     /// 指定したパスのファイルに対して <c>FlushFileBuffers</c> 相当の
@@ -402,7 +417,6 @@ internal static partial class FileSystemHelper
     public static void FlushFile(string path)
     {
         if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
-        // FileMode.Open + FileAccess.Write で開くと truncate されないため安全。
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Write,
             FileShare.Read, bufferSize: 1);
         fs.Flush(flushToDisk: true);
@@ -448,8 +462,6 @@ internal static partial class FileSystemHelper
         if (string.IsNullOrEmpty(workDir)) return;
         if (string.IsNullOrEmpty(referenceFile) || !File.Exists(referenceFile)) return;
 
-        // try の中は値の取得だけにする。取得失敗 (ファイル消失・ドライブ未準備等) は
-        // ベストエフォートで黙ってスキップし、容量不足の判定と例外の投入は try の外で行う。
         long refSize;
         long free;
         string root;
@@ -465,7 +477,6 @@ internal static partial class FileSystemHelper
         }
         catch
         {
-            // DriveInfo 取得失敗等はベストエフォート無視
             return;
         }
 

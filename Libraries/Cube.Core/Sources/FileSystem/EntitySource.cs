@@ -20,7 +20,6 @@ using System;
 using System.IO;
 namespace Cube.FileSystem;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// EntitySource
 ///
@@ -28,12 +27,10 @@ namespace Cube.FileSystem;
 /// Represents the file or directory information.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public class EntitySource : DisposableBase
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// EntitySource
     ///
@@ -44,14 +41,12 @@ public class EntitySource : DisposableBase
     ///
     /// <param name="src">Path of the file or directory.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public EntitySource(string src) => RawName = src;
 
     #endregion
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// RawName
     ///
@@ -59,10 +54,8 @@ public class EntitySource : DisposableBase
     /// Gets the original path.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string RawName { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Exists
     ///
@@ -70,10 +63,8 @@ public class EntitySource : DisposableBase
     /// Gets or sets the value indicating whether the Source exists.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public bool Exists { get; protected set; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// IsDirectory
     ///
@@ -82,10 +73,8 @@ public class EntitySource : DisposableBase
     /// directory.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public bool IsDirectory { get; protected set; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Name
     ///
@@ -93,10 +82,8 @@ public class EntitySource : DisposableBase
     /// Gets or sets the filename.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Name { get; protected set; } = string.Empty;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// BaseName
     ///
@@ -104,10 +91,8 @@ public class EntitySource : DisposableBase
     /// Gets or sets the filename without extension.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string BaseName { get; protected set; } = string.Empty;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Extension
     ///
@@ -115,10 +100,8 @@ public class EntitySource : DisposableBase
     /// Gets or sets the extension part of the filename.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Extension { get; protected set; } = string.Empty;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// FullName
     ///
@@ -126,10 +109,8 @@ public class EntitySource : DisposableBase
     /// Gets or sets the full path.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string FullName { get; protected set; } = string.Empty;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// DirectoryName
     ///
@@ -137,10 +118,8 @@ public class EntitySource : DisposableBase
     /// Gets or sets the directory name.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string DirectoryName { get; protected set; } = string.Empty;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Length
     ///
@@ -148,10 +127,8 @@ public class EntitySource : DisposableBase
     /// Gets or sets the file-size.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public long Length { get; protected set; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Attributes
     ///
@@ -159,10 +136,8 @@ public class EntitySource : DisposableBase
     /// Gets or sets the attributes of the file or directory.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public FileAttributes Attributes { get; protected set; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CreationTime
     ///
@@ -170,10 +145,8 @@ public class EntitySource : DisposableBase
     /// Gets or sets the creation time of the file or directory.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public DateTime CreationTime { get; protected set; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// LastWriteTime
     ///
@@ -181,10 +154,8 @@ public class EntitySource : DisposableBase
     /// Gets or sets the last written time of the file or directory.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public DateTime LastWriteTime { get; protected set; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// LastAccessTime
     ///
@@ -192,14 +163,12 @@ public class EntitySource : DisposableBase
     /// Gets or sets the last accessed time of the file or directory.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public DateTime LastAccessTime { get; protected set; }
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Setup
     ///
@@ -207,7 +176,6 @@ public class EntitySource : DisposableBase
     /// Sets up the file or directory information.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public virtual void Setup()
     {
         FileSystemInfo obj = Directory.Exists(RawName) ?
@@ -216,7 +184,7 @@ public class EntitySource : DisposableBase
 
         Exists         = obj.Exists;
         Name           = obj.Name;
-        Extension      = obj.Extension;
+        Extension      = Path.GetExtension(Path.TrimEndingDirectorySeparator(obj.FullName));
         FullName       = obj.FullName;
         Attributes     = obj.Attributes;
         CreationTime   = obj.CreationTime;
@@ -224,12 +192,12 @@ public class EntitySource : DisposableBase
         LastWriteTime  = obj.LastWriteTime;
         Length         = Exists ? (obj.TryCast<FileInfo>()?.Length ?? 0) : 0;
         IsDirectory    = obj is DirectoryInfo;
-        BaseName       = Path.GetFileNameWithoutExtension(RawName);
+        var trimmed    = Path.TrimEndingDirectorySeparator(RawName);
+        BaseName       = Path.GetFileNameWithoutExtension(trimmed);
         DirectoryName  = obj.TryCast<FileInfo>()?.DirectoryName ??
-                         Path.GetDirectoryName(RawName);
+                         Path.GetDirectoryName(trimmed);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Dispose
     ///
@@ -243,7 +211,6 @@ public class EntitySource : DisposableBase
     /// false to release only unmanaged resources.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected override void Dispose(bool disposing) { }
 
     #endregion

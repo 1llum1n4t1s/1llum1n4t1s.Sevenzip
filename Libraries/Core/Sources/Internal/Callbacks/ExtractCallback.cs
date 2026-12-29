@@ -19,7 +19,7 @@
 using Cube.Text.Extensions;
 using System;
 using System.Collections.Generic;
-using System.Runtime.ExceptionServices;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 namespace Cube.FileSystem.SevenZip;
@@ -49,7 +49,7 @@ internal partial class ExtractCallback : PasswordCallback, IArchiveExtractCallba
     {
         _items     = items;
         TotalCount = totalCount;
-        TotalBytes = -1; // SetTotal で初期化されるまで未設定を示す -1
+        TotalBytes = -1;
         Count      = 0;
         Bytes      = 0;
     }
@@ -83,6 +83,11 @@ internal partial class ExtractCallback : PasswordCallback, IArchiveExtractCallba
     public IReadOnlyDictionary<int, System.IO.Stream> StreamOutputs { get; init; }
 
     /// <summary>
+    /// 展開せずに検査だけを行う操作かどうかを取得または設定する。
+    /// </summary>
+    public bool IsTest { get; set; }
+
+    /// <summary>
     /// ファイル展開開始時に呼び出されるイベントハンドラ。null の場合は発火しない。
     /// </summary>
     public Action<ArchiveFileEventArgs> OnFileStarted { get; init; }
@@ -102,11 +107,8 @@ internal partial class ExtractCallback : PasswordCallback, IArchiveExtractCallba
     /// <param name="bytes">総バイト数。</param>
     public int SetTotal(ulong bytes)
     {
-        // 初回呼び出し時のみ TotalBytes を設定する（Extract を複数回呼んだ場合は保持する）
         if (TotalBytes < 0) TotalBytes = (long)bytes;
 
-        // 複数回 Extract を呼ぶ場合のバイト数の差分（ハック値）を計算する
-        // 2回目以降の SetTotal は 1回目より少ない値になる場合があるため補正する
         _hack = Math.Max((long)bytes - TotalBytes, 0);
         return Report(ProgressState.Prepare, Current());
     }
@@ -124,12 +126,10 @@ internal partial class ExtractCallback : PasswordCallback, IArchiveExtractCallba
     {
         if (bytes != IntPtr.Zero)
         {
-            // ポインタが有効な場合のみバイト数を更新する
-            // _hack を引いてオフセット補正し、[0, TotalBytes] の範囲にクランプする
-            Bytes = Math.Min(Math.Max(Marshal.ReadInt64(bytes) - _hack, 0), TotalBytes);
+            var value = Math.Max(Marshal.ReadInt64(bytes) - _hack, 0);
+            Bytes = TotalBytes >= 0 ? Math.Min(value, TotalBytes) : value;
         }
 
-        // 50ms 以内の連続呼び出しは進捗報告をスキップしてコールバックのオーバーヘッドを削減する
         var now = Environment.TickCount64;
         if (now - _lastReportedTicks < ReportIntervalMs)
             return (int)SevenZipCode.Success;
@@ -154,7 +154,6 @@ internal partial class ExtractCallback : PasswordCallback, IArchiveExtractCallba
         var dest = default(ISequentialOutStream);
         try
         {
-            // ストリーム生成処理を Run でラップして例外ハンドリングと進捗報告を一元化する
             return Run(() => {
                 dest = NewStream(index, mode);
                 return (int)SevenZipCode.Success;
@@ -162,7 +161,6 @@ internal partial class ExtractCallback : PasswordCallback, IArchiveExtractCallba
         }
         finally
         {
-            // 例外が発生した場合でも out パラメータを確実に設定する
             stream = dest;
         }
     }
@@ -173,15 +171,12 @@ internal partial class ExtractCallback : PasswordCallback, IArchiveExtractCallba
     /// <param name="mode">操作モード（Extract / Test / Skip）。</param>
     public int PrepareOperation(AskMode mode)
     {
-        // Filter は 7z.dll から見ると Extract のままだが、コールバック内部では Skip として
-        // 扱い、開始・終了イベントと SetOperationResult 側の二重カウントを抑止する。
         _mode = _skipCurrent ? AskMode.Skip : mode;
-        // Skip の場合は進捗報告しない（カウントにも含めない）
         if (_mode == AskMode.Skip) return (int)SevenZipCode.Success;
 
-        // FileExtracting イベントを発火する（Extract / Test モードのみ）
         var cancelled = FireFileEvent(OnFileStarted, Current(), Current()?.Index ?? -1);
         if (cancelled) return (int)SevenZipCode.Cancel;
+        if (!IsTest && Current() is { } current) _pending.Add(current);
 
         return Report(ProgressState.Progress, Current());
     }
@@ -192,33 +187,20 @@ internal partial class ExtractCallback : PasswordCallback, IArchiveExtractCallba
     /// <param name="code">操作結果コード。</param>
     public int SetOperationResult(SevenZipCode code)
     {
-        // GetStream が対象を解決できないまま SetOperationResult が呼ばれるケースに備え、
-        // 以降の Finalize / イベント発火をガードする。
         var current = Current();
 
-        // 暗号化エントリで、かつパスワード試行済みの DataError は誤パスワードとみなす
-        // (ZipCrypto 等は誤パスワードでも復号自体は進み、CRC 不一致の DataError になる)。
-        // 非暗号化エントリの DataError は単なるデータ破損なので、PasswordTimes>0
-        // (同じ書庫の別の暗号化エントリでパスワードを要求済み) でも WrongPassword に
-        // 読み替えない。読み替えると破損が「パスワード違い」と誤報され、正しいパスワードの
-        // キャッシュまで捨てられる。
         var wrongPasswordData = code == SevenZipCode.DataError && PasswordTimes > 0 &&
                                 current?.Encrypted == true;
 
-        // WrongPassword または上記の DataError は、誤パスワードが
-        // PasswordQuery._cache に永続して UI 再試行を無視する問題を防ぐため、cache をクリアする。
-        // 次回 CryptoGetTextPassword 呼び出し時に Query.Request が再度実行され、
-        // ユーザーに再入力の機会が与えられる。
         if (code == SevenZipCode.WrongPassword || wrongPasswordData)
         {
             (Password as PasswordQuery)?.Reset();
         }
 
-        // WrongPassword は即座に返してパスワード再試行フローに入る
-        if (code == SevenZipCode.WrongPassword) return (int)code;
-        // パスワード試行済みの暗号化エントリの DataError は WrongPassword として扱う
-        if (wrongPasswordData) return (int)SevenZipCode.WrongPassword;
-        // Skip モードの場合はエラーコードを無視して Success を返す
+        if (code == SevenZipCode.WrongPassword || wrongPasswordData)
+        {
+            return (int)SevenZipCode.WrongPassword;
+        }
         if (_mode == AskMode.Skip)
         {
             _skipCurrent = false;
@@ -227,13 +209,12 @@ internal partial class ExtractCallback : PasswordCallback, IArchiveExtractCallba
 
         try
         {
-            // Extract モードの場合、ストリームを閉じてファイル属性を設定する。
             if (_mode == AskMode.Extract && current is not null) Finalize(current);
             Count++;
 
-            // FileExtracted イベントを発火する（Extract モードのみ、成功・失敗問わず）。
             if (_mode == AskMode.Extract && current is not null)
             {
+                _pending.Remove(current);
                 var cancelled = FireFileEvent(OnFileFinished, current, current.Index);
                 if (cancelled) return (int)SevenZipCode.Cancel;
             }
@@ -241,6 +222,59 @@ internal partial class ExtractCallback : PasswordCallback, IArchiveExtractCallba
             return Report(code, null);
         }
         catch (Exception e) { return Report(code, e); }
+    }
+
+    #endregion
+
+    #region Completion
+
+    /// <summary>
+    /// 開始イベントを発火したまま終わったエントリの終了イベントを 1 回ずつ発火する。
+    /// </summary>
+    /// <remarks>
+    /// パスワード違いや、7z が Test モードで通知する伸長の失敗では、エントリごとの完了処理を
+    /// 通らないため、展開処理から戻った後に補う。出力ファイルを開けるように Dispose の後で
+    /// 呼び出す。元の失敗を隠さないように、ハンドラーの例外と中断要求では結果を変えない。
+    /// </remarks>
+    public void FinishPending()
+    {
+        ArchiveEntity[] pending = [.. _pending];
+        _pending.Clear();
+
+        foreach (var e in pending)
+        {
+            FireFileEvent(args =>
+            {
+                try { OnFileFinished?.Invoke(args); }
+                catch (Exception error) when (!IsFatalException(error)) { }
+            }, e, e.Index);
+        }
+    }
+
+    #endregion
+
+    #region Directory attributes
+
+    /// <summary>
+    /// 展開したディレクトリの日時と属性を、深い順に設定し直す。
+    /// </summary>
+    /// <returns>操作結果コード。失敗は <see cref="CallbackBase.Exceptions"/> に積む。</returns>
+    /// <remarks>
+    /// 子の作成で親の更新日時が変わるため、全エントリの展開が成功した後に呼ぶ。
+    /// 子のパスは親より長いので、長い順に処理すれば子が先になる。
+    /// </remarks>
+    public int RestoreDirectoryAttributes()
+    {
+        foreach (var e in _directories.OrderByDescending(e => e.FullName.Length))
+        {
+            try { e.SetAttributes(Destination); }
+            catch (Exception error) when (!IsFatalException(error))
+            {
+                PushException(error);
+                return Report(error, e);
+            }
+        }
+        return (int)SevenZipCode.Success;
     }
 
     #endregion
@@ -256,23 +290,14 @@ internal partial class ExtractCallback : PasswordCallback, IArchiveExtractCallba
     /// </param>
     protected override void Dispose(bool disposing)
     {
-        // finalizer 経路 (disposing == false) では他のマネージドオブジェクト
-        // (ArchiveStreamWriter → BaseStream) に触らない。各ストリームは自身の
-        // finalizer / SafeHandle が回収する (ArchiveReader.Dispose の同ガード参照)。
         if (!disposing) return;
 
-        List<Exception> errors = null;
-        foreach (var kv in _streams)
+        try
         {
-            // 先行ストリームの失敗でも、残りの出力と保護ハンドルを解放する。
-            try { kv.Value?.Dispose(); }
-            catch (Exception error) { (errors ??= []).Add(error); }
+            Cleanup.RunAll("Multiple extraction streams failed to dispose.",
+                [.. _streams.Values.Select(e => (Action)(() => e?.Dispose()))]);
         }
-        _streams.Clear();
-
-        if (errors is { Count: 1 }) ExceptionDispatchInfo.Capture(errors[0]).Throw();
-        if (errors is { Count: > 1 }) throw new AggregateException(
-            "Multiple extraction streams failed to dispose.", errors);
+        finally { _streams.Clear(); }
     }
 
     #endregion
@@ -284,9 +309,6 @@ internal partial class ExtractCallback : PasswordCallback, IArchiveExtractCallba
     /// </summary>
     private ArchiveStreamWriter NewStream(uint index, AskMode mode)
     {
-        // ソリッド書庫では、要求対象より前の同一ブロック内エントリにも kSkip で
-        // GetStream が呼ばれる。選択対象だけを順に消費する方式では、最初の
-        // kSkip で対象を消費してしまうため、アーカイブ index から直接解決する。
         if (index >= (uint)_items.Count) throw new ArgumentOutOfRangeException(nameof(index));
         var e = _items[(int)index];
         _current = e;
@@ -294,10 +316,8 @@ internal partial class ExtractCallback : PasswordCallback, IArchiveExtractCallba
 
         if (mode != AskMode.Extract) return null;
 
-        // StreamOutputs に一致するエントリは外部 Stream へ直接書き込む
         if (StreamOutputs is not null && StreamOutputs.TryGetValue(e.Index, out var external) && external is not null)
         {
-            // 外部 Stream は呼び出し側が所有するため dispose=false で包む
             var w = new ArchiveStreamWriter(external, dispose: false, ErrorHandler);
             _streams.Add(e.Index, w);
             _streamOutputIndices.Add(e.Index);
@@ -308,21 +328,21 @@ internal partial class ExtractCallback : PasswordCallback, IArchiveExtractCallba
         {
             if (Filter?.Invoke(e) ?? false)
             {
-                // フィルタに一致したアイテムはスキップする
                 _skipCurrent = true;
                 Skip(e);
             }
             else if (e.IsDirectory)
             {
-                // Destination が空（Stream 出力専用モードなど）の場合はディレクトリ作成をスキップする
-                if (Destination.HasValue()) e.CreateDirectory(Destination);
+                if (Destination.HasValue())
+                {
+                    e.CreateDirectory(Destination);
+                    _directories.Add(e);
+                }
             }
             else
             {
-                // Destination が空の場合、path ベース出力先は無いので null を返す（該当エントリはスキップされる）
                 if (!Destination.HasValue()) return null;
 
-                // ファイルの場合は書き込みストリームを生成して辞書に登録する
                 var stream = FileSystemHelper.CreateExtractionFile(Destination, e.FullName);
                 var dest   = new ArchiveStreamWriter(stream, dispose: true, ErrorHandler);
                 _streams.Add(e.Index, dest);
@@ -339,26 +359,18 @@ internal partial class ExtractCallback : PasswordCallback, IArchiveExtractCallba
     {
         if (src is null) return;
 
-        // 外部 Stream 出力のエントリは属性設定スキップ対象としてマーク
         var streamOutput = _streamOutputIndices.Contains(src.Index);
 
         if (_streams.TryGetValue(src.Index, out var obj))
         {
-            // ストリームをフラッシュして閉じる（外部 Stream は dispose=false のため実 Stream は閉じない）
             obj?.Dispose();
             _ = _streams.Remove(src.Index);
         }
 
-        // 外部 Stream 出力の場合または Destination 未指定の場合はファイル属性設定をスキップする
         if (streamOutput || !Destination.HasValue()) return;
 
-        // FullName が空のエントリ（エントリ名が ".." や "." でサニタイズ結果が空になったもの）は
-        // 展開自体をスキップしている (NewStream の同名ガード参照)。ここで属性設定へ進むと
-        // Io.Combine(Destination, "") が Destination 自身を返すため、アーカイブ由来の属性
-        // (Hidden / System / ReadOnly) とタイムスタンプが「展開先ディレクトリ」に適用される。
         if (!src.FullName.HasValue()) return;
 
-        // 元のファイル属性（更新日時など）をコピーして設定する
         src.SetAttributes(Destination);
     }
 
@@ -367,7 +379,6 @@ internal partial class ExtractCallback : PasswordCallback, IArchiveExtractCallba
     /// </summary>
     private void Skip(ArchiveEntity src)
     {
-        // ディレクトリのスキップはカウントに含めない
         if (!src.IsDirectory) Count++;
     }
 
@@ -377,13 +388,9 @@ internal partial class ExtractCallback : PasswordCallback, IArchiveExtractCallba
     private int Report(SevenZipCode code, Exception error)
     {
         var e = Current();
-        // 成功かつエラーなしの場合は Success 状態を報告する
         if (code == SevenZipCode.Success && error is null) return Report(ProgressState.Success, e);
 
-        // エラーが発生した場合は例外をスタックに積んで Failed を報告する
         var obj = error ?? new SevenZipException(code);
-        // Stream I/O 例外は ArchiveStreamBase から既に積まれている。ここで汎用例外を
-        // 上積みすると ThrowIfError が元の IOException ではなく汎用例外を返してしまう。
         if (error is not null || !HasExceptions) PushException(obj);
         return Report(obj, e);
     }
@@ -396,22 +403,17 @@ internal partial class ExtractCallback : PasswordCallback, IArchiveExtractCallba
     #endregion
 
     #region Fields
-    // アーカイブ内の全エントリ
     private readonly IReadOnlyList<ArchiveEntity> _items;
-    // 直近の GetStream で解決したアーカイブエントリ
     private ArchiveEntity _current;
-    // インデックス → 書き込みストリームのマップ（Finalize まで保持する）
     private readonly Dictionary<int, ArchiveStreamWriter> _streams = new();
-    // 外部 Stream 出力対象となったエントリのインデックス（属性設定スキップ用）
+    /// <summary>開始イベントを発火し、終了イベントが未発火のエントリ。</summary>
+    private readonly HashSet<ArchiveEntity> _pending = [];
+    /// <summary>展開したディレクトリ（展開完了後の属性再設定用）。</summary>
+    private readonly List<ArchiveEntity> _directories = [];
     private readonly HashSet<int> _streamOutputIndices = new();
-    // 現在の操作モード（Extract / Test / Skip）
     private AskMode _mode = AskMode.Extract;
-    // 現在のエントリを Filter により内部的にスキップしたかどうか
     private bool _skipCurrent;
-    // 複数回 Extract を呼んだ場合のバイトオフセット補正値
     private long _hack;
-    // 最後に進捗を報告した TickCount64（スロットリング用）
     private long _lastReportedTicks;
-    // 進捗報告の最小間隔は CallbackBase.ReportIntervalMs に集約
     #endregion
 }

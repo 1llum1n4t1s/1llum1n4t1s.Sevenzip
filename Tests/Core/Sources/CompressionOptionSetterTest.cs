@@ -19,6 +19,7 @@ using NUnit.Framework;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 namespace Cube.FileSystem.SevenZip.Tests;
 
@@ -115,6 +116,17 @@ internal class CompressionOptionSetterTest
     #endregion
 
     #region CustomParameters
+
+    /// <summary>ThreadCount が 0 (自動) なら mt を渡さず、7-Zip の既定に任せる。</summary>
+    [Test]
+    public void AnAutomaticThreadCount_OmitsTheThreadParameter()
+    {
+        var option = new CompressionOption { ThreadCount = 0 };
+
+        var actual = Invoke(Format.Zip, option);
+
+        Assert.That(actual.Select(e => e.Item1), Has.No.Member("mt"));
+    }
 
     /// <summary>ZIP の m と同名のカスタム値は、既知の値を同じ位置で置き換える。</summary>
     [Test]

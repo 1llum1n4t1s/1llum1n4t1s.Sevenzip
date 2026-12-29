@@ -21,7 +21,6 @@ using System.IO;
 using System.Linq;
 namespace Cube.FileSystem;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// IoController
 ///
@@ -29,12 +28,10 @@ namespace Cube.FileSystem;
 /// Provides functionality to control methods of the IO class.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public class IoController
 {
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetEntitySource
     ///
@@ -46,10 +43,8 @@ public class IoController
     ///
     /// <returns>EntitySource object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public virtual EntitySource GetEntitySource(string src) => new(src);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Exists
     ///
@@ -61,10 +56,8 @@ public class IoController
     ///
     /// <returns>true for exists.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public virtual bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// IsDirectory
     ///
@@ -76,10 +69,8 @@ public class IoController
     ///
     /// <returns>true for exists and is directory.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public virtual bool IsDirectory(string path) => Directory.Exists(path);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Open
     ///
@@ -91,10 +82,8 @@ public class IoController
     ///
     /// <returns>Read-only stream.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public virtual FileStream Open(string path) => File.OpenRead(path);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Open
     ///
@@ -108,11 +97,9 @@ public class IoController
     ///
     /// <returns>読み取り専用ストリーム。</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public virtual FileStream Open(string path, FileShare share) =>
         new(path, FileMode.Open, FileAccess.Read, share);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Create
     ///
@@ -124,10 +111,10 @@ public class IoController
     ///
     /// <returns>FileStream object to write.</returns>
     ///
-    /* --------------------------------------------------------------------- */
+    /// <remarks>既存ファイルは切り詰める (内容は 0 バイトになる)。</remarks>
+    ///
     public virtual FileStream Create(string path) => File.Create(path);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CreateDirectory
     ///
@@ -137,10 +124,8 @@ public class IoController
     ///
     /// <param name="path">Path to create.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public virtual void CreateDirectory(string path) => Directory.CreateDirectory(path);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetAttributes
     ///
@@ -151,14 +136,12 @@ public class IoController
     /// <param name="path">Target path.</param>
     /// <param name="attr">Attributes to set.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public virtual void SetAttributes(string path, FileAttributes attr)
     {
         if (Directory.Exists(path)) _ = new DirectoryInfo(path) { Attributes = attr };
         else if (File.Exists(path)) File.SetAttributes(path, attr);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetCreationTime
     ///
@@ -170,14 +153,12 @@ public class IoController
     /// <param name="path">Target path.</param>
     /// <param name="time">Creation time.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public virtual void SetCreationTime(string path, DateTime time)
     {
         if (Directory.Exists(path)) Directory.SetCreationTime(path, time);
         else if (File.Exists(path)) File.SetCreationTime(path, time);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetLastWriteTime
     ///
@@ -189,14 +170,12 @@ public class IoController
     /// <param name="path">Target path.</param>
     /// <param name="time">Last updated time.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public virtual void SetLastWriteTime(string path, DateTime time)
     {
         if (Directory.Exists(path)) Directory.SetLastWriteTime(path, time);
         else if (File.Exists(path)) File.SetLastWriteTime(path, time);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetLastAccessTime
     ///
@@ -208,14 +187,12 @@ public class IoController
     /// <param name="path">Target path.</param>
     /// <param name="time">Last accessed time.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public virtual void SetLastAccessTime(string path, DateTime time)
     {
         if (Directory.Exists(path)) Directory.SetLastAccessTime(path, time);
         else if (File.Exists(path)) File.SetLastAccessTime(path, time);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Delete
     ///
@@ -227,14 +204,12 @@ public class IoController
     ///
     /// <param name="path">Path to delete.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public virtual void Delete(string path)
     {
         if (Directory.Exists(path)) Directory.Delete(path, false);
         else if (File.Exists(path)) File.Delete(path);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Move
     ///
@@ -245,10 +220,8 @@ public class IoController
     /// <param name="src">Source path.</param>
     /// <param name="dest">Destination path.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public virtual void Move(string src, string dest) => File.Move(src, dest);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Copy
     ///
@@ -260,11 +233,9 @@ public class IoController
     /// <param name="dest">Destination path.</param>
     /// <param name="overwrite">Overwrite or not.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public virtual void Copy(string src, string dest, bool overwrite) =>
         File.Copy(src, dest, overwrite);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Combine
     ///
@@ -276,10 +247,8 @@ public class IoController
     ///
     /// <returns>Combined path.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public virtual string Combine(params string[] paths) => Path.Combine(paths);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetFileName
     ///
@@ -296,10 +265,8 @@ public class IoController
     /// returns null.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public virtual string GetFileName(string src) => Path.GetFileName(src);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetBaseName
     ///
@@ -315,10 +282,8 @@ public class IoController
     /// and all characters following it.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public virtual string GetBaseName(string src) => Path.GetFileNameWithoutExtension(src);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetExtension
     ///
@@ -334,10 +299,8 @@ public class IoController
     /// extension information, GetExtension method returns Empty.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public virtual string GetExtension(string src) => Path.GetExtension(src);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetDirectoryName
     ///
@@ -353,10 +316,8 @@ public class IoController
     /// directory information.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public virtual string GetDirectoryName(string src) => Path.GetDirectoryName(src);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetFiles
     ///
@@ -390,13 +351,11 @@ public class IoController
     /// pattern and option, or an empty array if no files are found.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public virtual IEnumerable<string> GetFiles(string path, string pattern, SearchOption option) =>
         Directory.Exists(path) ?
         Directory.EnumerateFiles(path, pattern, option) :
         Enumerable.Empty<string>();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetDirectories
     ///
@@ -431,7 +390,6 @@ public class IoController
     /// are found.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public virtual IEnumerable<string> GetDirectories(string path, string pattern, SearchOption option) =>
         Directory.Exists(path) ?
         Directory.EnumerateDirectories(path, pattern, option) :

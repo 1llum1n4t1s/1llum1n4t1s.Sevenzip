@@ -21,7 +21,6 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// IArchiveUpdateCallback
 ///
@@ -29,12 +28,10 @@ namespace Cube.FileSystem.SevenZip;
 /// Represents an interface for updating the file contents in an archive.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000600800000")]
 internal partial interface IArchiveUpdateCallback
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// SetTotal
     ///
@@ -46,11 +43,9 @@ internal partial interface IArchiveUpdateCallback
     ///
     /// <returns>Operation result.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     [PreserveSig]
     int SetTotal(ulong bytes);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetCompleted
     ///
@@ -62,11 +57,9 @@ internal partial interface IArchiveUpdateCallback
     ///
     /// <returns>Operation result.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     [PreserveSig]
     int SetCompleted(IntPtr bytes);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetUpdateItemInfo
     ///
@@ -81,11 +74,9 @@ internal partial interface IArchiveUpdateCallback
     ///
     /// <returns>Operation result.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     [PreserveSig]
     int GetUpdateItemInfo(uint index, ref int newdata, ref int newprop, ref uint indexInArchive);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetProperty
     ///
@@ -100,11 +91,9 @@ internal partial interface IArchiveUpdateCallback
     ///
     /// <returns>Operation result</returns>
     ///
-    /* --------------------------------------------------------------------- */
     [PreserveSig]
     int GetProperty(uint index, ItemPropId pid, ref PropVariant value);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetStream
     ///
@@ -117,11 +106,9 @@ internal partial interface IArchiveUpdateCallback
     ///
     /// <returns>Operation result.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     [PreserveSig]
     int GetStream(uint index, out ISequentialInStream stream);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetOperationResult
     ///
@@ -133,20 +120,6 @@ internal partial interface IArchiveUpdateCallback
     ///
     /// <returns>Operation result.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     [PreserveSig]
     int SetOperationResult(SevenZipCode result);
-
-    /* --------------------------------------------------------------------- */
-    ///
-    /// EnumProperties
-    ///
-    /// <summary>
-    /// EnumProperties 7-zip internal function.
-    /// </summary>
-    ///
-    /// <param name="enumerator">The enumerator pointer.</param>
-    ///
-    /* --------------------------------------------------------------------- */
-    long EnumProperties(IntPtr enumerator);
 }

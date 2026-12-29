@@ -19,7 +19,6 @@ using System;
 using System.Threading.Tasks;
 namespace Cube.Tasks.Extensions;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Methods
 ///
@@ -27,10 +26,8 @@ namespace Cube.Tasks.Extensions;
 /// Provides extended methods of the Task and related classes.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public static class Methods
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// Forget
     ///
@@ -39,11 +36,9 @@ public static class Methods
     /// </summary>
     ///
     /// <param name="src">Source object.</param>
-    /* --------------------------------------------------------------------- */
     [Obsolete("Await the task so that failures are handled by the caller.")]
     public static void Forget(this Task src) => ArgumentNullException.ThrowIfNull(src);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Timeout
     ///
@@ -56,15 +51,14 @@ public static class Methods
     ///
     /// <returns>Task object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static async Task Timeout(this Task src, TimeSpan value)
     {
         var timeout = Task.Delay(value);
         var dest = await Task.WhenAny(src, timeout).ConfigureAwait(false);
         if (dest == timeout) throw new TimeoutException();
+        await src.ConfigureAwait(false);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Timeout
     ///
@@ -77,7 +71,6 @@ public static class Methods
     ///
     /// <returns>Task(T) object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static async Task<T> Timeout<T>(this Task<T> src, TimeSpan value)
     {
         await ((Task)src).Timeout(value).ConfigureAwait(false);

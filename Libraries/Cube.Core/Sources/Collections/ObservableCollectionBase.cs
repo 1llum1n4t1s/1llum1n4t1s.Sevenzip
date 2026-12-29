@@ -18,7 +18,6 @@
 using System.Collections.Specialized;
 namespace Cube.Collections;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ObservableCollectionBase
 ///
@@ -28,13 +27,11 @@ namespace Cube.Collections;
 /// whole list is refreshed.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public abstract class ObservableCollectionBase<T> : EnumerableBase<T>, INotifyCollectionChanged
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ObservableCollectionBase
     ///
@@ -42,10 +39,8 @@ public abstract class ObservableCollectionBase<T> : EnumerableBase<T>, INotifyCo
     /// Initializes a new instance of the ObservableCollectionBase class.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected ObservableCollectionBase() : this(Dispatcher.Vanilla) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ObservableCollectionBase
     ///
@@ -56,14 +51,12 @@ public abstract class ObservableCollectionBase<T> : EnumerableBase<T>, INotifyCo
     ///
     /// <param name="dispatcher">Dispatcher object.</param>
     ///
-    /* --------------------------------------------------------------------- */
     protected ObservableCollectionBase(Dispatcher dispatcher) => Dispatcher = dispatcher;
 
     #endregion
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Dispatcher
     ///
@@ -71,14 +64,12 @@ public abstract class ObservableCollectionBase<T> : EnumerableBase<T>, INotifyCo
     /// Gets or sets the dispatcher object.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected Dispatcher Dispatcher { get; set; }
 
     #endregion
 
     #region Events
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CollectionChanged
     ///
@@ -87,10 +78,8 @@ public abstract class ObservableCollectionBase<T> : EnumerableBase<T>, INotifyCo
     /// or the entire list is refreshed.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public event NotifyCollectionChangedEventHandler CollectionChanged;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// OnCollectionChanged
     ///
@@ -100,10 +89,9 @@ public abstract class ObservableCollectionBase<T> : EnumerableBase<T>, INotifyCo
     ///
     /// <param name="e">Arguments of the event being raised.</param>
     ///
-    /* --------------------------------------------------------------------- */
     protected virtual void OnCollectionChanged(NotifyCollectionChangedEventArgs e)
     {
-        if (CollectionChanged is not null) Dispatcher.Invoke(() => CollectionChanged(this, e));
+        if (CollectionChanged is not null) Dispatcher.Invoke(() => CollectionChanged?.Invoke(this, e));
     }
 
     #endregion

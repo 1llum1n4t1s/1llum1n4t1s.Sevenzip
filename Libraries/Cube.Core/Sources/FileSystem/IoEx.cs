@@ -21,7 +21,6 @@ using System.IO;
 using System.Linq;
 namespace Cube.FileSystem;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// IoEx
 ///
@@ -29,12 +28,10 @@ namespace Cube.FileSystem;
 /// Provides utility methods for a path, file, or directory.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public static class IoEx
 {
     #region Load and Save
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Load
     ///
@@ -48,14 +45,12 @@ public static class IoEx
     ///
     /// <returns>Executed result.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static T Load<T>(string src, Func<Stream, T> callback)
     {
         using var ss = Io.Open(src);
         return callback(ss);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Save
     ///
@@ -67,7 +62,6 @@ public static class IoEx
     /// <param name="dest">Path of the writing file.</param>
     /// <param name="callback">User action.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public static void Save(string dest, Action<Stream> callback)
     {
         using var ss = new MemoryStream();
@@ -82,7 +76,6 @@ public static class IoEx
 
     #region Touch
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Touch
     ///
@@ -93,10 +86,8 @@ public static class IoEx
     ///
     /// <param name="src">Path to create or update.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public static void Touch(string src) => Touch(src, DateTime.Now);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Touch
     ///
@@ -108,10 +99,9 @@ public static class IoEx
     /// <param name="src">Path to create or update.</param>
     /// <param name="timestamp">Timestamp to set.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public static void Touch(string src, DateTime timestamp)
     {
-        using (Io.Create(src)) { }
+        if (!Io.Exists(src)) using (Io.Create(src)) { }
         Io.SetLastWriteTime(src, timestamp);
     }
 
@@ -119,7 +109,6 @@ public static class IoEx
 
     #region Rename
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Rename
     ///
@@ -132,11 +121,9 @@ public static class IoEx
     ///
     /// <returns>Renamed path.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string Rename(string src, string filename) =>
         Io.Combine(Io.GetDirectoryName(src), Io.GetFileName(filename));
 
-    /* --------------------------------------------------------------------- */
     ///
     /// RenameExtension
     ///
@@ -151,7 +138,6 @@ public static class IoEx
     ///
     /// <returns>Renamed path.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string RenameExtension(string src, string extension)
     {
         var cvt = !extension.HasValue() ? string.Empty :
@@ -164,7 +150,6 @@ public static class IoEx
 
     #region GetUniqueName
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetUniqueName
     ///
@@ -176,12 +161,10 @@ public static class IoEx
     ///
     /// <returns>Unique name.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string GetUniqueName(string src) => GetUniqueName(src,
         (e, i) => Io.Combine(Io.GetDirectoryName(e), $"{Io.GetBaseName(e)}({i}){Io.GetExtension(e)}")
     );
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetUniqueName
     ///
@@ -194,7 +177,6 @@ public static class IoEx
     ///
     /// <returns>Unique name.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string GetUniqueName(string src, Func<string, int, string> converter) =>
         Io.Exists(src) ?
         Enumerable.Range(1, int.MaxValue).Select(e => converter(src, e)).First(e => !Io.Exists(e)) :
@@ -204,7 +186,6 @@ public static class IoEx
 
     #region GetOrDefault
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetOrDefault
     ///
@@ -217,7 +198,6 @@ public static class IoEx
     ///
     /// <returns>Entity object or null.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static Entity GetOrDefault(string path)
     {
         try { return path.HasValue() ? new Entity(path) : null; }
@@ -229,7 +209,6 @@ public static class IoEx
 
     #region GetEntitySource
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetEntitySource
     ///
@@ -241,7 +220,6 @@ public static class IoEx
     ///
     /// <returns>EntitySource object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static EntitySource GetEntitySource(string src) => Io.GetController().GetEntitySource(src);
 
     #endregion

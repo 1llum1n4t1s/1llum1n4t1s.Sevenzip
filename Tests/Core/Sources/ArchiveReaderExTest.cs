@@ -23,7 +23,6 @@ using System.IO;
 using System.Linq;
 namespace Cube.FileSystem.SevenZip.Tests;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ArchiveReaderExTest
 ///
@@ -31,13 +30,11 @@ namespace Cube.FileSystem.SevenZip.Tests;
 /// Provides additional tests for the ArchiveReader class.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [TestFixture]
 internal class ArchiveReaderExTest : FileFixture
 {
     #region Tests
 
-    /* --------------------------------------------------------------------- */
     ///
     /// WithFilter
     ///
@@ -52,7 +49,6 @@ internal class ArchiveReaderExTest : FileFixture
     /// 非 ja-JP 環境では「フィルタリング テスト用」が文字化けして検証が失敗する。
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void WithFilter()
     {
@@ -67,7 +63,6 @@ internal class ArchiveReaderExTest : FileFixture
         }));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// WithFilter_RaisesNoEventForFilteredEntries
     ///
@@ -76,7 +71,6 @@ internal class ArchiveReaderExTest : FileFixture
     /// イベントが発生しないことを確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void WithFilter_RaisesNoEventForFilteredEntries()
     {
@@ -86,7 +80,6 @@ internal class ArchiveReaderExTest : FileFixture
         Assert.That(started.Concat(finished).Where(name => FilteredNames.Any(name.EndsWith)), Is.Empty);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// WithFilter_RaisesEventForUnfilteredEntries
     ///
@@ -95,7 +88,6 @@ internal class ArchiveReaderExTest : FileFixture
     /// 上のイベントの検証が、イベントが 1 件も発生しないことで素通りしないようにする。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void WithFilter_RaisesEventForUnfilteredEntries()
     {
@@ -105,7 +97,6 @@ internal class ArchiveReaderExTest : FileFixture
         Assert.That(started, Is.EqualTo(finished).And.Not.Empty);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Cancel
     ///
@@ -113,7 +104,6 @@ internal class ArchiveReaderExTest : FileFixture
     /// Tests to cancel on password request.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Cancel()
     {
@@ -124,7 +114,6 @@ internal class ArchiveReaderExTest : FileFixture
             Throws.TypeOf<OperationCanceledException>());
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Cancel_CompletesEntriesThatNeedNoPassword
     ///
@@ -138,7 +127,6 @@ internal class ArchiveReaderExTest : FileFixture
     /// so the Extracted event will be fired once.
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Cancel_CompletesEntriesThatNeedNoPassword()
     {
@@ -147,12 +135,11 @@ internal class ArchiveReaderExTest : FileFixture
         using var archive = new ArchiveReader(GetSource("Password.7z"), query);
 
         try { archive.Save(Get(nameof(Cancel_CompletesEntriesThatNeedNoPassword)), cnt); }
-        catch (OperationCanceledException) { /* 検証は Cancel で行う */ }
+        catch (OperationCanceledException) { }
 
         Assert.That(cnt.Results[ProgressState.Success], Is.EqualTo(2));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Error_UnknownFormat
     ///
@@ -160,14 +147,12 @@ internal class ArchiveReaderExTest : FileFixture
     /// Tests the constructor with an unknown format file.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Error_UnknownFormat() => Assert.That(
         () => new ArchiveReader(GetSource("Sample.txt")),
         Throws.TypeOf<UnknownFormatException>()
     );
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Error_Permission
     ///
@@ -175,7 +160,6 @@ internal class ArchiveReaderExTest : FileFixture
     /// Tests the Extract method on a file that is not writable.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Error_Permission()
     {
@@ -190,7 +174,6 @@ internal class ArchiveReaderExTest : FileFixture
         Assert.That(() => archive.Save(dest), Throws.TypeOf<SevenZipException>());
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Error_MultiVolume
     ///
@@ -199,7 +182,6 @@ internal class ArchiveReaderExTest : FileFixture
     /// fails.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Error_MultiVolume()
     {
@@ -213,11 +195,6 @@ internal class ArchiveReaderExTest : FileFixture
         var src = Io.Combine(dest, "SampleVolume.rar.001");
         using var archive = new ArchiveReader(src);
 
-        // マルチボリュームの欠落はデータ起因の失敗であり、ユーザー主導のキャンセルではない。
-        // ThrowIfError は「Cancel コード + Exceptions に積まれた実例外」を失敗として扱うため、
-        // OperationCanceledException ではなく SevenZipException(Cancel) が、内側に本当の原因
-        // (SevenZipException: DataError 等) を内包した形で送出される。
-        // （旧実装は OperationCanceledException で包み、本当の失敗をキャンセルと誤認していた。）
         Assert.That(() => archive.Save(dest), Throws
             .TypeOf<SevenZipException>()
             .And
@@ -226,7 +203,6 @@ internal class ArchiveReaderExTest : FileFixture
         );
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Error_IncorrectPassword
     ///
@@ -234,7 +210,6 @@ internal class ArchiveReaderExTest : FileFixture
     /// Tests the Extract method with an incorrect password.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [TestCase("Password.7z", "")]
     [TestCase("Password.7z", "incorrect")]
     public void Error_IncorrectPassword(string filename, string password)
@@ -246,7 +221,6 @@ internal class ArchiveReaderExTest : FileFixture
             Throws.TypeOf<EncryptionException>());
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Save_IndicesInDescendingOrder_ExtractsEveryTarget
     ///
@@ -254,7 +228,6 @@ internal class ArchiveReaderExTest : FileFixture
     /// 昇順でないインデックス配列を渡しても、対象がすべて展開されることを確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Save_IndicesInDescendingOrder_ExtractsEveryTarget()
     {
@@ -267,7 +240,6 @@ internal class ArchiveReaderExTest : FileFixture
         Assert.That(Listing(dest), Is.EqualTo(new[] { "Sample", @"Sample\Bar.txt", @"Sample\Foo.txt" }));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Save_DuplicatedIndices_ExtractsTargetOnce
     ///
@@ -275,7 +247,6 @@ internal class ArchiveReaderExTest : FileFixture
     /// 重複を含むインデックス配列を渡しても、対象が 1 回だけ展開されることを確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Save_DuplicatedIndices_ExtractsTargetOnce()
     {
@@ -290,7 +261,6 @@ internal class ArchiveReaderExTest : FileFixture
         Assert.That(cnt.Results[ProgressState.Success], Is.EqualTo(1));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Save_AfterDispose_ThrowsObjectDisposed
     ///
@@ -298,7 +268,6 @@ internal class ArchiveReaderExTest : FileFixture
     /// Dispose 後の Save が ObjectDisposedException になることを確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Save_AfterDispose_ThrowsObjectDisposed()
     {
@@ -309,7 +278,6 @@ internal class ArchiveReaderExTest : FileFixture
             Throws.TypeOf<ObjectDisposedException>());
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Extract_AfterDispose_ThrowsObjectDisposed
     ///
@@ -317,7 +285,6 @@ internal class ArchiveReaderExTest : FileFixture
     /// Dispose 後の Extract が ObjectDisposedException になることを確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Extract_AfterDispose_ThrowsObjectDisposed()
     {
@@ -327,7 +294,6 @@ internal class ArchiveReaderExTest : FileFixture
         Assert.That(() => archive.Extract(0, new MemoryStream()), Throws.TypeOf<ObjectDisposedException>());
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Extract_NullOutput_ThrowsArgumentNull
     ///
@@ -335,7 +301,6 @@ internal class ArchiveReaderExTest : FileFixture
     /// 出力 Stream に null を渡すと ArgumentNullException になることを確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Extract_NullOutput_ThrowsArgumentNull()
     {
@@ -344,7 +309,6 @@ internal class ArchiveReaderExTest : FileFixture
         Assert.That(() => archive.Extract(0, null), Throws.TypeOf<ArgumentNullException>());
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Extract_NullOutputs_ThrowsArgumentNull
     ///
@@ -352,7 +316,6 @@ internal class ArchiveReaderExTest : FileFixture
     /// 出力の辞書に null を渡すと ArgumentNullException になることを確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Extract_NullOutputs_ThrowsArgumentNull()
     {
@@ -362,7 +325,6 @@ internal class ArchiveReaderExTest : FileFixture
             Throws.TypeOf<ArgumentNullException>());
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Extract_NoOutputs_DoesNothing
     ///
@@ -370,7 +332,6 @@ internal class ArchiveReaderExTest : FileFixture
     /// 出力の辞書が空のとき、進捗を一度も報告せずに終わることを確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Extract_NoOutputs_DoesNothing()
     {
@@ -383,7 +344,6 @@ internal class ArchiveReaderExTest : FileFixture
         Assert.That(cnt.Results.Values, Is.All.EqualTo(0));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Open_UnknownFormat_ClosesOwnedStream
     ///
@@ -392,7 +352,6 @@ internal class ArchiveReaderExTest : FileFixture
     /// Stream が閉じられることを確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Open_UnknownFormat_ClosesOwnedStream()
     {
@@ -402,7 +361,6 @@ internal class ArchiveReaderExTest : FileFixture
         Assert.That(src.CanRead, Is.False);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Open_UnknownFormat_KeepsBorrowedStream
     ///
@@ -411,7 +369,6 @@ internal class ArchiveReaderExTest : FileFixture
     /// Stream を閉じないことを確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Open_UnknownFormat_KeepsBorrowedStream()
     {
@@ -425,7 +382,6 @@ internal class ArchiveReaderExTest : FileFixture
 
     #region Others
 
-    /* --------------------------------------------------------------------- */
     ///
     /// FilteredNames
     ///
@@ -433,10 +389,8 @@ internal class ArchiveReaderExTest : FileFixture
     /// Gets the names which are excluded by the filter of <see cref="WithFilter"/>.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static readonly string[] FilteredNames = [".DS_Store", "Thumbs.db", "__MACOSX", "desktop.ini"];
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ExtractFiltered
     ///
@@ -445,7 +399,6 @@ internal class ArchiveReaderExTest : FileFixture
     /// 発生したイベントの対象名を返す。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private void ExtractFiltered(string dest, out List<string> started, out List<string> finished)
     {
         var opts = new ArchiveOption
@@ -468,7 +421,6 @@ internal class ArchiveReaderExTest : FileFixture
         finished = f;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Listing
     ///
@@ -476,14 +428,12 @@ internal class ArchiveReaderExTest : FileFixture
     /// 指定したディレクトリ配下の全エントリを、相対パスの昇順で返す。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static IList<string> Listing(string dest) => Directory
         .EnumerateFileSystemEntries(dest, "*", SearchOption.AllDirectories)
         .Select(e => Path.GetRelativePath(dest, e))
         .Order(StringComparer.Ordinal)
         .ToList();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// IndexOf
     ///
@@ -491,7 +441,6 @@ internal class ArchiveReaderExTest : FileFixture
     /// 指定した名前で終わるエントリのインデックスを取得する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static uint IndexOf(ArchiveReader archive, string name) =>
         (uint)archive.Items.Single(e => e.FullName.EndsWith(name, StringComparison.Ordinal)).Index;
 

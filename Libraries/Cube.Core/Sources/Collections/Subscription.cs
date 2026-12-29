@@ -20,7 +20,6 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 namespace Cube.Collections;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Subscription
 ///
@@ -28,13 +27,11 @@ namespace Cube.Collections;
 /// Provides functionality to add or remove subscribers.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public sealed class Subscription<T> : EnumerableBase<T>
 {
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Count
     ///
@@ -42,14 +39,12 @@ public sealed class Subscription<T> : EnumerableBase<T>
     /// Gets the number of registered callbacks.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public int Count => _subscribers.Count;
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Subscribe
     ///
@@ -63,16 +58,14 @@ public sealed class Subscription<T> : EnumerableBase<T>
     /// Object to remove the specified subscriber.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public IDisposable Subscribe(T subscriber)
     {
         var key = Guid.NewGuid();
         return _subscribers.TryAdd(key, subscriber) ?
                Disposable.Create(() => _subscribers.TryRemove(key, out _)) :
-               Subscribe(subscriber); // Retry due to GUID collision.
+               Subscribe(subscriber);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetEnumerator
     ///
@@ -84,10 +77,8 @@ public sealed class Subscription<T> : EnumerableBase<T>
     /// Enumerator that can be used to iterate through the collection.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public override IEnumerator<T> GetEnumerator() => _subscribers.Values.GetEnumerator();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Dispose
     ///
@@ -101,7 +92,6 @@ public sealed class Subscription<T> : EnumerableBase<T>
     /// false to release only unmanaged resources.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected override void Dispose(bool disposing)
     {
         if (disposing) _subscribers.Clear();

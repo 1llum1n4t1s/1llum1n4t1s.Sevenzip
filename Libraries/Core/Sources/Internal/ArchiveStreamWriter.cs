@@ -22,7 +22,6 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ArchiveStreamWriter
 ///
@@ -30,13 +29,11 @@ namespace Cube.FileSystem.SevenZip;
 /// Represents a stream for writing an archive.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [GeneratedComClass]
 internal partial class ArchiveStreamWriter : ArchiveStreamBase, IOutStream
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArchiveStreamWriter
     ///
@@ -47,10 +44,8 @@ internal partial class ArchiveStreamWriter : ArchiveStreamBase, IOutStream
     ///
     /// <param name="src">Target stream.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public ArchiveStreamWriter(Stream src) : this(src, true) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArchiveStreamWriter
     ///
@@ -66,15 +61,16 @@ internal partial class ArchiveStreamWriter : ArchiveStreamBase, IOutStream
     /// </param>
     /// <param name="errorHandler">Stream I/O 例外の通知先。</param>
     ///
-    /* --------------------------------------------------------------------- */
     public ArchiveStreamWriter(Stream src, bool dispose, Action<Exception> errorHandler = null) :
-        base(src, dispose, errorHandler) { }
+        base(src, dispose, errorHandler)
+    {
+        if (src.CanSeek) _start = src.Position;
+    }
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetSize
     ///
@@ -87,18 +83,17 @@ internal partial class ArchiveStreamWriter : ArchiveStreamBase, IOutStream
     ///
     /// <returns>Zero.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public int SetSize(long size)
     {
         try
         {
             BaseStream.SetLength(size);
+            _end = size;
             return 0;
         }
         catch (Exception e) { return Capture(e); }
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Write
     ///
@@ -114,7 +109,6 @@ internal partial class ArchiveStreamWriter : ArchiveStreamBase, IOutStream
     ///
     /// <returns>S_OK if success.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public unsafe int Write(nint data, uint size, nint processedSize)
     {
         if (processedSize != 0) *(uint*)processedSize = 0;
@@ -122,11 +116,38 @@ internal partial class ArchiveStreamWriter : ArchiveStreamBase, IOutStream
         {
             var buf = new ReadOnlySpan<byte>((void*)data, checked((int)size));
             BaseStream.Write(buf);
+            if (BaseStream.CanSeek) _end = Math.Max(_end, BaseStream.Position);
             if (processedSize != 0) *(uint*)processedSize = size;
             return 0;
         }
         catch (Exception e) { return Capture(e); }
     }
 
+    ///
+    /// Truncate
+    ///
+    /// <summary>
+    /// 書き込んだ終端より後ろに残った古いデータを切り詰める。
+    /// </summary>
+    ///
+    /// <remarks>
+    /// 保存に成功した後にだけ呼び出す。生成時の位置より手前は切らない。
+    /// SetLength に対応しない Stream はそのまま残す。
+    /// </remarks>
+    ///
+    public void Truncate()
+    {
+        if (!BaseStream.CanSeek) return;
+        var end = Math.Max(_start, _end);
+        if (BaseStream.Length <= end) return;
+        try { BaseStream.SetLength(end); }
+        catch (NotSupportedException) { }
+    }
+
+    #endregion
+
+    #region Fields
+    private readonly long _start;
+    private long _end;
     #endregion
 }

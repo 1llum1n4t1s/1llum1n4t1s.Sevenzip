@@ -26,7 +26,6 @@ using System.Runtime.InteropServices;
 using System.Text;
 namespace Cube.FileSystem.SevenZip.Tests;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ReaderRegressionTest
 ///
@@ -41,13 +40,11 @@ namespace Cube.FileSystem.SevenZip.Tests;
 /// 範囲外 index を native へ届かせる形のテストは書かない。
 /// </remarks>
 ///
-/* ------------------------------------------------------------------------- */
 [TestFixture]
 internal class ReaderRegressionTest : FileFixture
 {
     #region Open (R7 / R9)
 
-    /* --------------------------------------------------------------------- */
     ///
     /// OpenHeaderEncrypted_CancelPassword_ThrowsOperationCanceled
     ///
@@ -56,7 +53,6 @@ internal class ReaderRegressionTest : FileFixture
     /// UnknownError (COMException) ではなく OperationCanceledException になること。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void OpenHeaderEncrypted_CancelPassword_ThrowsOperationCanceled()
     {
@@ -137,7 +133,7 @@ internal class ReaderRegressionTest : FileFixture
         var dest = Get(nameof(AfterARejectedIndex_TheReaderStillExtractsAValidIndex));
         using var reader = new ArchiveReader(GetSource("Sample.zip"));
         try { reader.Save(dest, [(uint)reader.Items.Count], null); }
-        catch (ArgumentOutOfRangeException) { /* 拒否されることは別のテストで確かめる */ }
+        catch (ArgumentOutOfRangeException) { }
 
         reader.Save(dest, [0], null);
 
@@ -237,7 +233,6 @@ internal class ReaderRegressionTest : FileFixture
         AllowUnc              = false,
     }.Value;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SafePath_SegmentsEmptyAfterEscape_AreRemoved
     ///
@@ -246,7 +241,6 @@ internal class ReaderRegressionTest : FileFixture
     /// 結合結果がルート付き / UNC 形式のパスにならないこと。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [TestCase(@"...\a", ExpectedResult = "a")]
     [TestCase(@"   \x\y", ExpectedResult = @"x\y")]
     [TestCase(@". .\b", ExpectedResult = "b")]
@@ -262,7 +256,6 @@ internal class ReaderRegressionTest : FileFixture
         AllowUnc              = false,
     }.Value;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Extract_DotOnlySegment_ExtractsInsideDestination
     ///
@@ -271,7 +264,6 @@ internal class ReaderRegressionTest : FileFixture
     /// ルート付き FullName で Save 全体を中断させず、展開先配下へ書き出されること。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Extract_DotOnlySegment_ExtractsInsideDestination()
     {
@@ -291,7 +283,6 @@ internal class ReaderRegressionTest : FileFixture
         Assert.That(File.ReadAllText(Path.Combine(dest, "a.txt")), Is.EqualTo("hello"));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Writer_DotOnlySegment_IsNotStoredAsRootedName
     ///
@@ -300,7 +291,6 @@ internal class ReaderRegressionTest : FileFixture
     /// 追加名に指定しても書庫へ "\x.txt" (ルート付き) として格納されないこと。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Writer_DotOnlySegment_IsNotStoredAsRootedName()
     {
@@ -347,7 +337,6 @@ internal class ReaderRegressionTest : FileFixture
 
     #region Final path verification (R4)
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Extract_DestinationUnderJunctionedAncestor_Succeeds
     ///
@@ -362,7 +351,6 @@ internal class ReaderRegressionTest : FileFixture
     /// <see cref="AHandleReachedThroughAJunction_IsRejected"/> で直接検証する。
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Extract_DestinationUnderJunctionedAncestor_Succeeds()
     {
@@ -429,7 +417,6 @@ internal class ReaderRegressionTest : FileFixture
 
     #region Volumes (R6)
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Open_RelativeVolumePath_ResolvesNextVolumes
     ///
@@ -443,7 +430,6 @@ internal class ReaderRegressionTest : FileFixture
     /// (本テストプロジェクトは並列実行しない)。
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Open_RelativeVolumePath_ResolvesNextVolumes()
     {
@@ -472,6 +458,80 @@ internal class ReaderRegressionTest : FileFixture
     #endregion
 
     #region Password (R8)
+
+    /// <summary>
+    /// 破損したソリッド 7z で後ろのエントリを選んでも、開始と終了のイベントが対になり、
+    /// 終了イベントの例外や中断要求が破損の例外を置き換えない。
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ADamagedSolidArchive_FiresPairedEventsAndKeepsTheDataError(bool throws)
+    {
+        var dir = Get(nameof(ADamagedSolidArchive_FiresPairedEventsAndKeepsTheDataError), $"{throws}");
+        var src = System.IO.Path.Combine(dir, "src.7z");
+        System.IO.Directory.CreateDirectory(dir);
+        using (var writer = new ArchiveWriter(Format.SevenZip))
+        {
+            for (var i = 0; i < 4; ++i)
+            {
+                var data = new byte[4096];
+                new Random(i).NextBytes(data);
+                using var input = new System.IO.MemoryStream(data);
+                writer.Add(input, $"{i}.bin");
+            }
+            writer.Save(src);
+        }
+        var bytes = System.IO.File.ReadAllBytes(src);
+        for (var i = 40; i < 60; ++i) bytes[i] ^= 0xFF;
+        System.IO.File.WriteAllBytes(src, bytes);
+
+        int started = 0, finished = 0;
+        using var reader = new ArchiveReader(src);
+        reader.FileExtracting += (_, _) => started++;
+        reader.FileExtracted  += (_, e) =>
+        {
+            finished++;
+            if (throws) throw new System.IO.FileNotFoundException();
+            e.Cancel = true;
+        };
+
+        var error = Assert.Throws<SevenZipException>(() =>
+            reader.Save(System.IO.Path.Combine(dir, "out"), [1u, 3u], null));
+
+        Assert.That((started > 0, finished), Is.EqualTo((true, started)));
+        Assert.That((error.InnerException as SevenZipException)?.Code, Is.EqualTo(SevenZipCode.DataError));
+    }
+
+    /// <summary>
+    /// 誤パスワードの展開でも開始と終了のイベントが対になり、終了時に出力ファイルを開ける。
+    /// </summary>
+    [TestCase(Format.Zip, "wrong")]
+    [TestCase(Format.SevenZip, "wrong")]
+    [TestCase(Format.Zip, "")]
+    public void AWrongPassword_FiresPairedEventsAndKeepsTheEncryptionException(Format format, string password)
+    {
+        var dir  = Get(nameof(AWrongPassword_FiresPairedEventsAndKeepsTheEncryptionException), $"{format}_{password}");
+        var src  = System.IO.Path.Combine(dir, "src.bin");
+        var dest = System.IO.Path.Combine(dir, "out");
+        System.IO.Directory.CreateDirectory(dir);
+        using (var writer = new ArchiveWriter(format, new CompressionOption { Password = "right" }))
+        {
+            writer.Add(GetSource("Sample.txt"));
+            writer.Save(src);
+        }
+        int started = 0, finished = 0;
+        using var reader = new ArchiveReader(src, password);
+        reader.FileExtracting += (_, _) => started++;
+        reader.FileExtracted  += (_, e) =>
+        {
+            finished++;
+            var path = System.IO.Path.Combine(dest, e.Target.FullName);
+            if (System.IO.File.Exists(path)) System.IO.File.OpenRead(path).Dispose();
+        };
+
+        Assert.That(() => reader.Save(dest), Throws.TypeOf<EncryptionException>());
+        Assert.That((started, finished), Is.EqualTo((1, 1)));
+    }
 
     /// <summary>
     /// パスワード要求後の、暗号化エントリの DataError は、WrongPassword として扱う。
@@ -537,6 +597,79 @@ internal class ReaderRegressionTest : FileFixture
         lease.ReleaseComWrapper(zip);
 
         Assert.That(Marshal.Release(pointer), Is.Zero);
+    }
+
+    #endregion
+
+    #region Entry metadata
+
+    /// <summary>サイズを 32 ビットで返す形式 (ARJ・CAB) でも、Length は展開後のサイズになる。</summary>
+    [TestCase("Sample.arj")]
+    [TestCase("Sample.cab")]
+    public void ASizeReturnedAsUInt32_IsReadIntoLength(string name)
+    {
+        var dest = Get(nameof(ASizeReturnedAsUInt32_IsReadIntoLength), name);
+        using var reader = new ArchiveReader(GetSource(name));
+
+        reader.Save(dest);
+
+        var files = reader.Items.Where(e => !e.IsDirectory).ToList();
+        Assert.That(files.Select(e => e.Length),
+            Is.EqualTo(files.Select(e => new FileInfo(Path.Combine(dest, e.FullName)).Length)));
+    }
+
+    /// <summary>パスを持たない複数エントリの書庫は、拡張子を除いた名前が書庫拡張子でも、同じ名前にならない。</summary>
+    [Test]
+    public void PathlessEntries_OfAnArchiveWithANestedExtension_HaveDistinctNames()
+    {
+        var src = Get(nameof(PathlessEntries_OfAnArchiveWithANestedExtension_HaveDistinctNames), "Sample.swf.flv");
+        Directory.CreateDirectory(Path.GetDirectoryName(src));
+        File.Copy(GetSource("Sample.flv"), src);
+
+        using var reader = new ArchiveReader(src);
+
+        Assert.That(reader.Items.Select(e => e.FullName),
+            Is.EqualTo(Enumerable.Range(0, reader.Items.Count).Select(i => i == 0 ? "Sample.swf" : $"Sample.swf({i})")));
+    }
+
+    /// <summary>親ディレクトリが子より先に並ぶ書庫でも、ディレクトリの更新日時と読み取り専用属性は書庫内の値になる。</summary>
+    [Test]
+    public void DirectoryTimes_SurviveTheCreationOfLaterChildren()
+    {
+        var dest = Get(nameof(DirectoryTimes_SurviveTheCreationOfLaterChildren));
+        var time = new DateTime(2001, 2, 3, 4, 5, 6, DateTimeKind.Local);
+        var names = new[] { "a/", "a/b/", "a/b/c.txt" };
+        using var archive = new MemoryStream();
+        using (var zip = new ZipArchive(archive, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var name in names)
+            {
+                var entry = zip.CreateEntry(name);
+                entry.LastWriteTime = time;
+                if (name.EndsWith('/')) entry.ExternalAttributes = (int)(FileAttributes.Directory | FileAttributes.ReadOnly);
+                else
+                {
+                    using var writer = new StreamWriter(entry.Open());
+                    writer.Write("c");
+                }
+            }
+        }
+        archive.Position = 0;
+        var folders = new[] { new DirectoryInfo(Path.Combine(dest, "a")), new DirectoryInfo(Path.Combine(dest, "a", "b")) };
+
+        try
+        {
+            using var reader = new ArchiveReader(archive);
+            reader.Save(dest);
+
+            Assert.That(folders.Select(e => (e.LastWriteTime, e.Attributes.HasFlag(FileAttributes.ReadOnly))),
+                Is.EqualTo(new[] { (time, true), (time, true) }));
+        }
+        finally
+        {
+            foreach (var folder in folders.Where(e => Directory.Exists(e.FullName)))
+                File.SetAttributes(folder.FullName, FileAttributes.Directory);
+        }
     }
 
     #endregion

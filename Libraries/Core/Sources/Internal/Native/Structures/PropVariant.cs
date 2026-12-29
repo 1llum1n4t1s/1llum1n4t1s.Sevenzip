@@ -69,10 +69,10 @@ internal struct PropVariant
         VarEnum.VT_UI8     => _v64u,
         VarEnum.VT_R4      => BitConverter.Int32BitsToSingle((int)_v32u),
         VarEnum.VT_R8      => BitConverter.Int64BitsToDouble(_v64),
-        VarEnum.VT_BSTR    => _vstr != IntPtr.Zero ? Marshal.PtrToStringBSTR(_vstr) : null,    // COM BSTR
-        VarEnum.VT_LPWSTR  => _vstr != IntPtr.Zero ? Marshal.PtrToStringUni(_vstr) : null,     // ワイド文字列ポインタ
-        VarEnum.VT_LPSTR   => _vstr != IntPtr.Zero ? Marshal.PtrToStringAnsi(_vstr) : null,    // ANSI 文字列ポインタ
-        VarEnum.VT_FILETIME => DateTime.FromFileTime(_v64),                        // FILETIME → DateTime 変換
+        VarEnum.VT_BSTR    => _vstr != IntPtr.Zero ? Marshal.PtrToStringBSTR(_vstr) : null,
+        VarEnum.VT_LPWSTR  => _vstr != IntPtr.Zero ? Marshal.PtrToStringUni(_vstr) : null,
+        VarEnum.VT_LPSTR   => _vstr != IntPtr.Zero ? Marshal.PtrToStringAnsi(_vstr) : null,
+        VarEnum.VT_FILETIME => DateTime.FromFileTime(_v64),
         _                  => null,
     };
 
@@ -98,7 +98,6 @@ internal struct PropVariant
     public void Set(bool value)
     {
         VarType = VarEnum.VT_BOOL;
-        // VARIANT_BOOL 規格: true=0xFFFF だが 7-zip は 0 以外を true と判定するため 1 で代用する
         _v64u   = value ? 1UL : 0UL;
     }
 
@@ -143,7 +142,6 @@ internal struct PropVariant
     public void Set(DateTime value)
     {
         VarType = VarEnum.VT_FILETIME;
-        // DateTime.ToFileTime() は UTC ベースの 100ns 単位の FILETIME 値を返す
         _v64    = value.ToFileTime();
     }
 
@@ -185,14 +183,8 @@ internal struct PropVariant
     /// <returns>VT_FILETIME の場合は変換された DateTime；それ以外は default。</returns>
     public DateTime GetFileTime()
     {
-        // VT_FILETIME 以外の型の場合はデフォルト値を返す
         if (VarType != VarEnum.VT_FILETIME) return default;
 
-        // _v64 はアーカイブ由来（= 攻撃者が細工できる）ため範囲を検証する。
-        // DateTime.FromFileTime は負値や DateTime.MaxValue 超で ArgumentOutOfRangeException を
-        // 投げ、これは ArchiveReader.Items の列挙中に発生してライブラリの例外契約
-        // (SevenZipException / UnknownFormatException) の外へ漏れる。
-        // 取得できない場合の既定値と同じ default へ倒し、列挙は完走させる。
         if (_v64 < 0 || _v64 > MaxFileTime) return default;
         return DateTime.FromFileTime(_v64);
     }
@@ -233,17 +225,14 @@ internal struct PropVariant
     #endregion
 
     #region Fields
-    // DateTime.FromFileTime が受け付ける FILETIME の上限。これを超えると
-    // ArgumentOutOfRangeException になる。FILETIME の起点 (1601-01-01) 分を
-    // DateTime.MaxValue から引いて導出する（マジックナンバーを置かない）。
     private static readonly long MaxFileTime =
         DateTime.MaxValue.Ticks - DateTime.FromFileTimeUtc(0).Ticks;
 
-    [FieldOffset(0)] private ushort _vt;        // VARTYPE: VarEnum の値を格納する
-    [FieldOffset(8)] private IntPtr _vstr;       // 文字列ポインタ（VT_BSTR / VT_LPWSTR / VT_LPSTR）
-    [FieldOffset(8)] private uint   _v32u;       // 32-bit 符号なし整数（VT_UI4 / VT_UINT）
-    [FieldOffset(8)] private long   _v64;        // 64-bit 符号あり整数（VT_I8 / VT_FILETIME）
-    [FieldOffset(8)] private ulong  _v64u;       // 64-bit 符号なし整数（VT_UI8 / VT_BOOL）
-    [FieldOffset(8)] private PropArray _hack;    // PropArray との共用体整合性のためのダミーフィールド
+    [FieldOffset(0)] private ushort _vt;
+    [FieldOffset(8)] private IntPtr _vstr;
+    [FieldOffset(8)] private uint   _v32u;
+    [FieldOffset(8)] private long   _v64;
+    [FieldOffset(8)] private ulong  _v64u;
+    [FieldOffset(8)] private PropArray _hack;
     #endregion
 }

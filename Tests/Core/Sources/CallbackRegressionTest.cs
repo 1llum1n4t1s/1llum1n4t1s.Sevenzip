@@ -24,7 +24,6 @@ using System.Linq;
 using System.Text;
 namespace Cube.FileSystem.SevenZip.Tests;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// CallbackRegressionTest
 ///
@@ -34,7 +33,6 @@ namespace Cube.FileSystem.SevenZip.Tests;
 /// ExtractCallbackTest / CallbackBaseTest / CallbackExtensionTest にある。
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [TestFixture]
 internal class CallbackRegressionTest : FileFixture
 {
@@ -126,7 +124,70 @@ internal class CallbackRegressionTest : FileFixture
 
     #endregion
 
+    #region Throwing progress
+
+    /// <summary>展開中に報告先が投げた例外は、どの状態で投げても InnerException に保たれる。</summary>
+    [TestCase(ProgressState.Prepare)]
+    [TestCase(ProgressState.Start)]
+    [TestCase(ProgressState.Progress)]
+    [TestCase(ProgressState.Success)]
+    public void AProgressExceptionDuringExtraction_IsTheInnerException(ProgressState state)
+    {
+        using var reader = new ArchiveReader(new MemoryStream(CreateSolidArchive()));
+        var error = new InvalidOperationException("report");
+        var progress = new RecordingProgress { Handler = e => { if (e.State == state) throw error; } };
+
+        var actual = Assert.Throws<SevenZipException>(
+            () => reader.Save(Get(nameof(AProgressExceptionDuringExtraction_IsTheInnerException), $"{state}"), progress));
+
+        Assert.That(actual.InnerException, Is.SameAs(error));
+    }
+
+    /// <summary>失敗の報告で投げた例外は、元の展開の失敗を置き換えない。</summary>
+    [Test]
+    public void AProgressExceptionOnFailed_KeepsTheExtractionError()
+    {
+        using var reader = new ArchiveReader(new MemoryStream(CreateSolidArchive()));
+        var error = new IOException("output");
+        using var output = new ThrowingWriteStream(error);
+        var progress = new RecordingProgress
+        {
+            Handler = e => { if (e.State == ProgressState.Failed) throw new InvalidOperationException("report"); },
+        };
+
+        var actual = Assert.Throws<SevenZipException>(() => reader.Extract(0, output, progress));
+
+        Assert.That(actual.InnerException, Is.SameAs(error));
+    }
+
+    /// <summary>圧縮中に報告先が投げた例外は、どの状態で投げても InnerException に保たれる。</summary>
+    [Test]
+    public void AProgressExceptionDuringCompression_IsTheInnerException(
+        [Values(Format.SevenZip, Format.Zip)] Format format,
+        [Values(ProgressState.Prepare, ProgressState.Start, ProgressState.Progress, ProgressState.Success)] ProgressState state)
+    {
+        using var input = new MemoryStream(Encoding.UTF8.GetBytes(new string('A', 4096)));
+        using var writer = new ArchiveWriter(format);
+        writer.Add(input, "a.txt");
+        var error = new InvalidOperationException("report");
+        var progress = new RecordingProgress { Handler = e => { if (e.State == state) throw error; } };
+        using var output = new MemoryStream();
+
+        var actual = Assert.Throws<SevenZipException>(() => writer.Save(output, progress));
+
+        Assert.That(actual.InnerException, Is.SameAs(error));
+    }
+
+    #endregion
+
     #region Helpers
+
+    /// <summary>書き込みで指定の例外を投げる Stream。</summary>
+    private sealed class ThrowingWriteStream(Exception error) : MemoryStream
+    {
+        public override void Write(byte[] buffer, int offset, int count) => throw error;
+        public override void Write(ReadOnlySpan<byte> buffer) => throw error;
+    }
 
     /// <summary>3 つの 4 KiB エントリを持つソリッド 7z を、メモリ上に作る。</summary>
     private static byte[] CreateSolidArchive()

@@ -19,13 +19,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Runtime.ExceptionServices;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// OpenCallback
 ///
@@ -33,13 +31,11 @@ namespace Cube.FileSystem.SevenZip;
 /// Provides callback functions to open an archived file.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [GeneratedComClass]
 internal partial class OpenCallback : PasswordCallback, IArchiveOpenCallback, IArchiveOpenVolumeCallback
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// OpenCallback
     ///
@@ -50,14 +46,12 @@ internal partial class OpenCallback : PasswordCallback, IArchiveOpenCallback, IA
     ///
     /// <param name="src">Path of the archived file.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public OpenCallback(string src) : base(src, null) { }
 
     #endregion
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Streams
     ///
@@ -65,14 +59,12 @@ internal partial class OpenCallback : PasswordCallback, IArchiveOpenCallback, IA
     /// Gets the collection of input streams.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public ICollection<ArchiveStreamReader> Streams { get; } = new List<ArchiveStreamReader>();
 
     #endregion
 
     #region IArchiveOpenCallback
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetTotal
     ///
@@ -85,7 +77,6 @@ internal partial class OpenCallback : PasswordCallback, IArchiveOpenCallback, IA
     ///
     /// <returns>ErrorCode.None for success.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public int SetTotal(IntPtr count, IntPtr bytes)
     {
         if (count != IntPtr.Zero) TotalCount = Marshal.ReadInt64(count);
@@ -93,7 +84,6 @@ internal partial class OpenCallback : PasswordCallback, IArchiveOpenCallback, IA
         return (int)SevenZipCode.Success;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetCompleted
     ///
@@ -106,7 +96,6 @@ internal partial class OpenCallback : PasswordCallback, IArchiveOpenCallback, IA
     ///
     /// <returns>ErrorCode.None for success.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public int SetCompleted(IntPtr count, IntPtr bytes)
     {
         if (count != IntPtr.Zero) Count = Marshal.ReadInt64(count);
@@ -118,7 +107,6 @@ internal partial class OpenCallback : PasswordCallback, IArchiveOpenCallback, IA
 
     #region IArchiveOpenVolumeCallback
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetProperty
     ///
@@ -131,7 +119,6 @@ internal partial class OpenCallback : PasswordCallback, IArchiveOpenCallback, IA
     ///
     /// <returns>ErrorCode.None for success.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public int GetProperty(ItemPropId pid, ref PropVariant value)
     {
         if (pid == ItemPropId.Name) value.Set(GetVolumeName());
@@ -139,7 +126,6 @@ internal partial class OpenCallback : PasswordCallback, IArchiveOpenCallback, IA
         return (int)SevenZipCode.Success;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetVolumeName
     ///
@@ -155,7 +141,6 @@ internal partial class OpenCallback : PasswordCallback, IArchiveOpenCallback, IA
     /// パスとして解釈できない場合は従来どおり元の値を返す (公開 Source は変更しない)。
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     private string GetVolumeName()
     {
         if (string.IsNullOrEmpty(Source)) return Source;
@@ -166,7 +151,6 @@ internal partial class OpenCallback : PasswordCallback, IArchiveOpenCallback, IA
         }
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetStream
     ///
@@ -179,7 +163,6 @@ internal partial class OpenCallback : PasswordCallback, IArchiveOpenCallback, IA
     ///
     /// <returns>ErrorCode.None for success.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public int GetStream(string name, out IInStream stream)
     {
         var dest = default(IInStream);
@@ -193,9 +176,7 @@ internal partial class OpenCallback : PasswordCallback, IArchiveOpenCallback, IA
                         "to be the local path of the first volume.");
 
                 var src = ResolveVolumePath(name);
-                if (string.IsNullOrEmpty(src)) return 1; // S_FALSE
-                // 欠落ボリュームは従来どおり null stream + S_OK で通知し、7z.dll に
-                // 開けた範囲の書庫情報を保持させる。安全でないパスだけを S_FALSE で拒否する。
+                if (string.IsNullOrEmpty(src)) return 1;
                 if (!Io.Exists(src)) return (int)SevenZipCode.Success;
 
                 var reader = new ArchiveStreamReader(Io.Open(src), dispose: true, ErrorHandler);
@@ -214,7 +195,6 @@ internal partial class OpenCallback : PasswordCallback, IArchiveOpenCallback, IA
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ResolveVolumePath
     ///
@@ -222,7 +202,6 @@ internal partial class OpenCallback : PasswordCallback, IArchiveOpenCallback, IA
     /// Resolves a safe volume path relative to the source archive.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private string ResolveVolumePath(string name)
     {
         if (string.IsNullOrEmpty(Source) || string.IsNullOrEmpty(name)) return null;
@@ -232,8 +211,6 @@ internal partial class OpenCallback : PasswordCallback, IArchiveOpenCallback, IA
         var root = Path.GetDirectoryName(source);
         if (string.IsNullOrEmpty(root)) return null;
 
-        // 7z.dll は GetProperty(kpidName) で渡した絶対 Source を基に、次のボリュームも
-        // 絶対パスで要求する。絶対パス自体は許可するが、Source と同じディレクトリ配下へ拘束する。
         if (!Path.IsPathRooted(normalized) && !IsSafeRelativePath(normalized)) return null;
 
         var candidate = Path.GetFullPath(Path.IsPathRooted(normalized) ?
@@ -255,7 +232,6 @@ internal partial class OpenCallback : PasswordCallback, IArchiveOpenCallback, IA
 
     #region IDisposable
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Dispose
     ///
@@ -269,25 +245,16 @@ internal partial class OpenCallback : PasswordCallback, IArchiveOpenCallback, IA
     /// false to release only unmanaged resources.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected override void Dispose(bool disposing)
     {
-        // finalizer 経路 (disposing == false) では他のマネージドオブジェクト
-        // (ArchiveStreamReader → BaseStream) に触らない。各ストリームは自身の
-        // finalizer / SafeHandle が回収する (ArchiveReader.Dispose の同ガード参照)。
         if (disposing)
         {
-            List<Exception> errors = null;
-            foreach (var item in Streams)
+            try
             {
-                try { item.Dispose(); }
-                catch (Exception e) { (errors ??= []).Add(e); }
+                Cleanup.RunAll("Multiple archive streams failed to dispose.",
+                    [.. Streams.Select(e => (Action)e.Dispose)]);
             }
-            Streams.Clear();
-
-            if (errors is { Count: 1 }) ExceptionDispatchInfo.Capture(errors[0]).Throw();
-            if (errors is { Count: > 1 }) throw new AggregateException(
-                "Multiple archive streams failed to dispose.", errors);
+            finally { Streams.Clear(); }
         }
         else Streams.Clear();
     }

@@ -20,19 +20,17 @@ using System;
 using System.Collections.Generic;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// CompressionOption
 ///
 /// <summary>
 /// Represents options when creating a new archive.
 /// Some formats may support only some of these options.
+/// Password is accepted only for Format.SevenZip and Format.Zip.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public class CompressionOption : ArchiveOption
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// CompressionLevel
     ///
@@ -40,10 +38,8 @@ public class CompressionOption : ArchiveOption
     /// Gets or sets the compression level.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public CompressionLevel CompressionLevel { get; init; } = CompressionLevel.Normal;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CompressionMethod
     ///
@@ -51,10 +47,8 @@ public class CompressionOption : ArchiveOption
     /// Gets or sets the compression method.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public CompressionMethod CompressionMethod { get; init; } = CompressionMethod.Default;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// EncryptionMethod
     ///
@@ -62,10 +56,8 @@ public class CompressionOption : ArchiveOption
     /// Gets or sets the encryption method.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public EncryptionMethod EncryptionMethod { get; init; } = EncryptionMethod.Default;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Password
     ///
@@ -79,10 +71,8 @@ public class CompressionOption : ArchiveOption
     /// <see cref="ArchiveWriter"/> のスコープを <c>using</c> 等で最小限に留めること。
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     public string Password { get; init; } = string.Empty;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CustomParameters
     ///
@@ -95,12 +85,8 @@ public class CompressionOption : ArchiveOption
     /// <c>fb=128</c> (LZMA word size) など。既知キー (x / mt / cp / m / em / 0) と衝突した場合は
     /// このコレクションの値が優先される。全ての値は BSTR として注入する。
     /// </remarks>
-    /* --------------------------------------------------------------------- */
-    // デフォルトは null。CompressionOptionSetter 側で null ガードするため、
-    // 使わないケースで辞書 allocation が発生しないようにする。
     public IDictionary<string, string> CustomParameters { get; init; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// IncludeEmptyDirectories
     ///
@@ -111,11 +97,9 @@ public class CompressionOption : ArchiveOption
     /// 既定値は true（既存互換）。false の場合、子孫エントリを 1 件も含まない
     /// ディレクトリは出力アーカイブから除外する。
     /// </remarks>
-    /* --------------------------------------------------------------------- */
     public bool IncludeEmptyDirectories { get; init; } = true;
 
 
-    /* --------------------------------------------------------------------- */
     ///
     /// VolumeSize
     ///
@@ -139,10 +123,8 @@ public class CompressionOption : ArchiveOption
     /// </para>
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     public long VolumeSize { get; init; } = 0;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// FlushToDisk
     ///
@@ -180,10 +162,8 @@ public class CompressionOption : ArchiveOption
     /// </para>
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     public bool FlushToDisk { get; init; } = false;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// AtomicSave
     ///
@@ -226,10 +206,8 @@ public class CompressionOption : ArchiveOption
     /// </list>
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     public bool AtomicSave { get; init; } = false;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// KeepBackupOnUpdate
     ///
@@ -264,10 +242,8 @@ public class CompressionOption : ArchiveOption
     /// </para>
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     public bool KeepBackupOnUpdate { get; init; } = false;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SkipInaccessibleFiles
     ///
@@ -305,7 +281,6 @@ public class CompressionOption : ArchiveOption
     /// 例外を投げる）。実害が出たら別途対応する。
     /// </para>
     /// </remarks>
-    /* --------------------------------------------------------------------- */
     public bool SkipInaccessibleFiles { get; init; } = false;
 
     /// <summary>
@@ -317,7 +292,7 @@ public class CompressionOption : ArchiveOption
     /// - VolumeSize が負値
     /// - AtomicSave + VolumeSize の併用
     /// - ThreadCount が負値 (Normal 化されるのではなく例外に)
-    /// - Password が Format.Tar で指定されている (TAR は暗号化非対応)
+    /// - Password が暗号化非対応の形式 (SevenZip / Zip 以外) で指定されている
     /// 7z.dll が受け付けない組み合わせをライブラリ側で早期にキャッチし、不透明な
     /// <c>E_INVALIDARG</c> 例外より具体的なメッセージを呼び出し側に返す。
     /// </remarks>
@@ -337,8 +312,8 @@ public class CompressionOption : ArchiveOption
                 nameof(ThreadCount), ThreadCount,
                 "ThreadCount must be zero (auto) or positive.");
 
-        if (format == Format.Tar && !string.IsNullOrEmpty(Password))
+        if (format is not (Format.SevenZip or Format.Zip) && !string.IsNullOrEmpty(Password))
             throw new InvalidOperationException(
-                "Format.Tar does not support encryption. Remove Password or switch to Format.SevenZip / Format.Zip.");
+                $"Format.{format} does not support encryption. Remove Password or switch to Format.SevenZip / Format.Zip.");
     }
 }

@@ -125,9 +125,6 @@ internal abstract class CallbackBase : DisposableBase
     /// </returns>
     protected int Report(ProgressState state, Entity entity)
     {
-        // 購読者が居ない場合は Report オブジェクトを確保しない。この経路はファイル毎に
-        // 複数回通るため (528k ファイルなら数百万個の短命割り当てになる)。
-        // 戻り値は Make が Failed のとき Cancel=true を立てるのと完全に同一に保つ。
         if (_inner is null)
             return (int)(state == ProgressState.Failed ? SevenZipCode.Cancel : SevenZipCode.Success);
 
@@ -144,7 +141,6 @@ internal abstract class CallbackBase : DisposableBase
     /// </returns>
     protected int Report(Exception error, Entity entity)
     {
-        // 購読者が居ない場合も Failed の戻り値 (Cancel) は変えない
         if (_inner is null) return (int)SevenZipCode.Cancel;
         return Report(Make(ProgressState.Failed, entity, error));
     }
@@ -156,11 +152,29 @@ internal abstract class CallbackBase : DisposableBase
     /// <returns>
     /// <see cref="Report.Cancel"/> が true の場合は Cancel コード；それ以外は Success。
     /// </returns>
+    /// <remarks>
+    /// 報告先が投げた例外は <see cref="Exceptions"/> が空のときだけ積み、Cancel を返す。
+    /// 先に積まれた失敗の原因は置き換えない。
+    /// </remarks>
     protected int Report(Report src)
     {
-        // null チェックにより aggregator が設定されていない場合は何もしない
+        try { return Notify(src); }
+        catch (Exception e) when (!IsFatalException(e))
+        {
+            lock (_exceptionLock)
+            {
+                if (Exceptions.Count == 0) PushException(e);
+            }
+            return (int)SevenZipCode.Cancel;
+        }
+    }
+
+    /// <summary>
+    /// 報告先の例外を捕捉せずに進捗を通知する。
+    /// </summary>
+    private int Notify(Report src)
+    {
         _inner?.Report(src);
-        // キャンセル要求があれば Cancel コードを返し、7-zip に処理中断を伝える
         return (int)(src.Cancel ? SevenZipCode.Cancel : SevenZipCode.Success);
     }
 
@@ -210,6 +224,9 @@ internal abstract class CallbackBase : DisposableBase
     /// </description></item>
     /// </list>
     /// <para>
+    /// 完了報告で報告先が投げた例外も <paramref name="func"/> の失敗と同じ扱いにする。
+    /// </para>
+    /// <para>
     /// <b>例外の再スローは行わない</b>。これは COM 境界を越えて .NET 例外を伝播させない
     /// ための意図的な設計であり、呼び出し元 (ArchiveReader / ArchiveWriter) は処理完了後に
     /// <see cref="Exceptions"/> スタックを確認することで元の例外を再スロー可能。
@@ -225,26 +242,20 @@ internal abstract class CallbackBase : DisposableBase
     {
         try
         {
-            // ユーザー関数を実行して 7-zip の操作結果コードを取得する
             var c0 = func();
-            // 完了を報告してキャンセルコードを取得する
-            var c1 = Report(state, entity());
-            // キャンセルが優先される（ユーザーが中断要求した場合はキャンセルを伝播する）
+            var target = entity();
+            var c1 = _inner is null
+                ? Report(state, target)
+                : Notify(Make(state, target, null));
             return c1 == (int)SevenZipCode.Cancel ? c1 : c0;
         }
         catch (Exception e) when (!IsFatalException(e))
         {
-            // 例外を Exceptions スタックに積み、COM 境界を越えて .NET 例外を伝播させない。
-            // 呼び出し元は処理完了後に Exceptions を確認することで元の例外を再スロー可能。
             PushException(e);
-            // aggregator が存在する場合は失敗を報告してコールバックを継続させる
             if (_inner is not null) return Report(e, entity());
-            // aggregator なしの場合は例外の種類に応じたエラーコードを返す
             if (e is SevenZipException se) return (int)se.Code;
             return (int)SevenZipCode.UnknownError;
         }
-        // fatal 例外 (OOM / AccessViolation / StackOverflow) は catch せず COM 境界外に伝播させる。
-        // これらはプロセス状態が corrupted であり、握り潰して続行すると更に状況が悪化する。
     }
 
     /// <summary>
@@ -255,7 +266,7 @@ internal abstract class CallbackBase : DisposableBase
     /// <see cref="AccessViolationException"/>: プロセスメモリが破損している可能性があり、続行不可。
     /// <see cref="StackOverflowException"/>: catch すら不可能だが念のため判定に含める。
     /// </remarks>
-    protected static bool IsFatalException(Exception e) =>
+    protected internal static bool IsFatalException(Exception e) =>
         e is OutOfMemoryException ||
         e is AccessViolationException ||
         e is StackOverflowException;
@@ -311,12 +322,10 @@ internal abstract class CallbackBase : DisposableBase
     /// <returns>現在の進捗情報を含む Report オブジェクト。</returns>
     private Report Make(ProgressState state, Entity entity, Exception error) => new()
     {
-        // Failed 状態の場合はキャンセルフラグを立てて処理を中断させる
         Cancel     = state == ProgressState.Failed,
         State      = state,
         Exception  = error,
         Target     = entity,
-        // 現在の進捗カウンタのスナップショットをレポートに埋め込む
         Bytes      = Bytes,
         Count      = Count,
         TotalBytes = TotalBytes,
@@ -326,9 +335,7 @@ internal abstract class CallbackBase : DisposableBase
     #endregion
 
     #region Fields
-    // 進捗通知の受信者。null の場合は報告をスキップする。
     private readonly IProgress<Report> _inner;
-    // 並行コールバックからの Exceptions への積み込みを直列化するロック
     private readonly Lock _exceptionLock = new();
     #endregion
 }

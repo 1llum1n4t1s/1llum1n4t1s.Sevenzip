@@ -27,7 +27,6 @@ using NUnit.Framework;
 
 namespace Cube.FileSystem.SevenZip.Tests;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// UpdateCallbackProgressTest
 ///
@@ -45,7 +44,6 @@ namespace Cube.FileSystem.SevenZip.Tests;
 /// 入力ファイルは、テストごとに %TEMP% へ作って隔離する（速度は予算内）。
 /// </remarks>
 ///
-/* ------------------------------------------------------------------------- */
 [TestFixture]
 internal class UpdateCallbackProgressTest
 {
@@ -109,7 +107,7 @@ internal class UpdateCallbackProgressTest
     {
         using var cb = CreateCallback(1000);
 
-        SetCompleted(cb, 1080L); // ヘッダ定数込みで僅かに超過
+        SetCompleted(cb, 1080L);
 
         Assert.That(cb.Bytes, Is.EqualTo(1000L));
     }
@@ -142,11 +140,10 @@ internal class UpdateCallbackProgressTest
             {
                 var random   = new Random(t);
                 var previous = 0L;
-                if (!gate.SignalAndWait(TimeSpan.FromSeconds(30))) return;
+                if (!gate.SignalAndWait(TimeSpan.FromSeconds(30))) throw new TimeoutException();
 
                 for (var i = 0; i < rounds; i++)
                 {
-                    // 基準値は単調増加し、そこから最大 5000 遅れた値（読み取りレースの後退）を混ぜる。
                     var value = Math.Max(0L, (long)i * (total / rounds) - random.Next(0, 5000));
                     if (value > maximums[t]) maximums[t] = value;
 
@@ -201,8 +198,6 @@ internal class UpdateCallbackProgressTest
         for (var k = 0; k < count; k++)
         {
             var index = k;
-            // 専用スレッドで実行し、スレッドプールの同一スレッド再利用で
-            // 「たまたま同じスレッド」になることを避ける。
             RunOnNewThread(() => opened.Add(cb.GetStream((uint)index, out _)));
             RunOnNewThread(() => completed.Add(cb.SetOperationResult(SevenZipCode.Success)));
         }
@@ -230,8 +225,7 @@ internal class UpdateCallbackProgressTest
         new List<RawEntity> { new(CreateSource(length, 0), "a.bin") },
         new SilentProgress())
     {
-        Destination = string.Empty,
-        Password    = string.Empty,
+        Password = string.Empty,
     };
 
     /// <summary>7-Zip と同じく、completeValue を指すポインタを渡して SetCompleted を呼ぶ。</summary>

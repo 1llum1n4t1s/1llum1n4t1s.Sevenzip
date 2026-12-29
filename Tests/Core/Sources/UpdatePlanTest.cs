@@ -385,6 +385,67 @@ internal class UpdatePlanTest
 
     #endregion
 
+    #region Exact duplicates
+
+    /// <summary>完全に同じ名前の既存エントリが複数あるとき、置換後は 1 件だけになる。</summary>
+    [Test]
+    public void ExactDuplicatesInTheArchive_AreAllReplacedByOne()
+    {
+        Assert.That(Plan(["a.txt", "b.txt", "a.txt"], ["a.txt"]), Is.EqualTo(new[]
+        {
+            Replaced(0, 0),
+            Keep(1),
+        }));
+    }
+
+    /// <summary>大文字小文字まで一致するエントリを優先して置換し、表記だけが違うエントリは保持する。</summary>
+    [Test]
+    public void AnExactMatch_IsReplacedBeforeACaseOnlyMatch()
+    {
+        Assert.That(Plan(["README", "readme", "readme"], ["readme"]), Is.EqualTo(new[]
+        {
+            Keep(0),
+            Replaced(1, 0),
+        }));
+    }
+
+    /// <summary>表記だけが違うエントリが複数あっても、置換対象と完全に同名でなければ保持する。</summary>
+    [Test]
+    public void CaseOnlyDuplicatesAroundTheExactMatch_AreKept()
+    {
+        Assert.That(Plan(["README", "readme", "README"], ["readme"]), Is.EqualTo(new[]
+        {
+            Keep(0),
+            Replaced(1, 0),
+            Keep(2),
+        }));
+    }
+
+    #endregion
+
+    #region KeepLast
+
+    /// <summary>同じパスのアイテムは、大文字小文字と区切り文字の違いを無視して最後の 1 件だけが残る。</summary>
+    [Test]
+    public void KeepLast_KeepsOnlyTheLastItemOfEachPath()
+    {
+        var a = New(@"d\a.txt");
+        var b = New("b.txt");
+        var c = New("D/A.txt");
+
+        Assert.That(UpdatePlan.KeepLast([a, b, c]), Is.EqualTo(new[] { b, c }));
+    }
+
+    /// <summary>重複が無ければ、元のリストをそのまま返す。</summary>
+    [Test]
+    public void KeepLast_WithoutDuplicates_ReturnsTheSameList()
+    {
+        IList<RawEntity> src = [New("a.txt"), New("b.txt")];
+        Assert.That(UpdatePlan.KeepLast(src), Is.SameAs(src));
+    }
+
+    #endregion
+
     #region Helpers
 
     /// <summary>プランを作り、出力エントリを値の列へ射影する。</summary>

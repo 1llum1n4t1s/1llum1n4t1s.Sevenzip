@@ -24,7 +24,6 @@ using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ArchiveReader
 ///
@@ -32,12 +31,10 @@ namespace Cube.FileSystem.SevenZip;
 /// Provides functionality to extract an archived file.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public sealed class ArchiveReader : DisposableBase
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArchiveReader
     ///
@@ -48,10 +45,8 @@ public sealed class ArchiveReader : DisposableBase
     ///
     /// <param name="src">Path of the archive.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public ArchiveReader(string src) : this(src, string.Empty) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArchiveReader
     ///
@@ -63,10 +58,8 @@ public sealed class ArchiveReader : DisposableBase
     /// <param name="src">Path of the archive.</param>
     /// <param name="password">Password of the archive.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public ArchiveReader(string src, string password) : this(src, password, new()) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArchiveReader
     ///
@@ -78,10 +71,8 @@ public sealed class ArchiveReader : DisposableBase
     /// <param name="src">Path of the archive.</param>
     /// <param name="password">Query object to get password.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public ArchiveReader(string src, IQuery<string> password) : this(src, password, new()) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArchiveReader
     ///
@@ -93,10 +84,8 @@ public sealed class ArchiveReader : DisposableBase
     /// <param name="src">Path of the archive.</param>
     /// <param name="options">Options to extract the archive.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public ArchiveReader(string src, ArchiveOption options) : this(src, string.Empty, options) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArchiveReader
     ///
@@ -109,11 +98,9 @@ public sealed class ArchiveReader : DisposableBase
     /// <param name="password">Password of the archive.</param>
     /// <param name="options">Options to extract the archive.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public ArchiveReader(string src, string password, ArchiveOption options) :
         this(FormatFactory.From(src), OpenPath(src), src, new(password), options, dispose: true) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArchiveReader
     ///
@@ -126,11 +113,9 @@ public sealed class ArchiveReader : DisposableBase
     /// <param name="password">Query object to get password.</param>
     /// <param name="options">Options to extract the archive.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public ArchiveReader(string src, IQuery<string> password, ArchiveOption options) :
         this(FormatFactory.From(src), OpenPath(src), src, new(password), options, dispose: true) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArchiveReader
     ///
@@ -150,11 +135,9 @@ public sealed class ArchiveReader : DisposableBase
     /// URL 等は単一ボリュームの識別子としてのみ使用できる。省略時は空文字。
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     public ArchiveReader(Stream src, bool leaveOpen = true, string sourceHint = null) :
         this(src, string.Empty, new(), leaveOpen, sourceHint) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArchiveReader
     ///
@@ -171,11 +154,9 @@ public sealed class ArchiveReader : DisposableBase
     /// URL 等は単一ボリュームの識別子としてのみ使用できる。省略時は空文字。
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     public ArchiveReader(Stream src, string password, bool leaveOpen = true, string sourceHint = null) :
         this(src, password, new(), leaveOpen, sourceHint) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArchiveReader
     ///
@@ -193,11 +174,9 @@ public sealed class ArchiveReader : DisposableBase
     /// URL 等は単一ボリュームの識別子としてのみ使用できる。省略時は空文字。
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     public ArchiveReader(Stream src, string password, ArchiveOption options, bool leaveOpen = true, string sourceHint = null) :
         this(null, src, sourceHint, new(password), options, dispose: !leaveOpen) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArchiveReader
     ///
@@ -215,11 +194,9 @@ public sealed class ArchiveReader : DisposableBase
     /// URL 等は単一ボリュームの識別子としてのみ使用できる。省略時は空文字。
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     public ArchiveReader(Stream src, IQuery<string> password, ArchiveOption options, bool leaveOpen = true, string sourceHint = null) :
         this(null, src, sourceHint, new(password), options, dispose: !leaveOpen) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArchiveReader
     ///
@@ -239,12 +216,10 @@ public sealed class ArchiveReader : DisposableBase
     /// URL 等は単一ボリュームの識別子としてのみ使用できる。省略時は空文字。
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     public ArchiveReader(Format format, Stream src, IQuery<string> password,
         ArchiveOption options, bool leaveOpen = true, string sourceHint = null) :
         this(format, src, sourceHint, new(password), options, dispose: !leaveOpen) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArchiveReader
     ///
@@ -274,13 +249,11 @@ public sealed class ArchiveReader : DisposableBase
     /// 結果を従来どおり渡す。
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     private ArchiveReader(Format? hint, Stream src, string sourceHint,
         PasswordQuery password, ArchiveOption options, bool dispose)
     {
         if (src is null)
         {
-            // 何も取得していないため finalizer は不要 (孤児化したインスタンスの後始末を省く)。
             GC.SuppressFinalize(this);
             throw new ArgumentNullException(nameof(src));
         }
@@ -299,14 +272,11 @@ public sealed class ArchiveReader : DisposableBase
             _lib  = lib;
             _core = lib.GetInArchive(format);
 
-            // Format.Zip 以外では Encoding/CodePage を適用できないため早期に通知する。
             if (format != Format.Zip && !options.IsDefaultCodePage())
                 throw new ArgumentException(
                     $"ArchiveOption.Encoding/CodePage is only supported for Format.Zip, not {format}.",
                     nameof(options));
 
-            // Open() 前にコードページを設定する（7z.dll が ZIP ファイル名のデコードに使用）
-            // ZIP 形式かつデフォルト（Oem かつ Encoding 未指定）以外の場合のみ SetProperties を呼ぶ
             if (format == Format.Zip && !options.IsDefaultCodePage())
                 ApplyCodePage(lib, _core, options);
 
@@ -315,9 +285,6 @@ public sealed class ArchiveReader : DisposableBase
             ss.SetErrorHandler(cb.ErrorHandler);
             cb.Streams.Add(ss);
 
-            // Keep managed references alive to prevent GC from collecting
-            // objects whose CCWs are held by native 7-Zip.
-            // (_openStream の代入をもって src の所有権は cb → _disposable 系列に移る)
             _openStream   = ss;
             _openCallback = cb;
 
@@ -326,14 +293,6 @@ public sealed class ArchiveReader : DisposableBase
             GC.KeepAlive(ss);
             if (code != 0)
             {
-                // Open が失敗 (非 S_OK) のまま続行すると、GetNumberOfItems が 0 を返して
-                // Items が空になり「中身ゼロのアーカイブ」として静かに誤動作する
-                // (壊れた書庫・非対応書庫・形式不一致の展開が 0 件成功扱いになる)。失敗を明示する。
-                // 分類は OpenFailure.Classify に集約している (ArchiveWriter の更新元 Open と共通)。
-                // ヘッダー暗号のパスワード不一致などコールバックが捕捉した例外があれば内包して投げる
-                // (EncryptionException は型を保つ)。Exceptions が空でコードが Cancel (-2) なら、
-                // 利用者のパスワード要求キャンセルなので OperationCanceledException になる。
-                // 正値 (S_FALSE) は IsNotArc、負の HRESULT は障害として UnknownError に実例外を内包する。
                 throw OpenFailure.Classify(code, cb.Exceptions.Count > 0 ? cb.Exceptions.Pop() : null);
             }
 
@@ -341,20 +300,9 @@ public sealed class ArchiveReader : DisposableBase
         }
         catch
         {
-            // ctor 失敗時のクリーンアップ。throw すると this は誰にも参照されず孤児化し、
-            // (1) 取得済みの COM ラッパー・ライブラリ参照カウント・Stream が GC まで
-            //     リークする (パスワード無しでヘッダ暗号化書庫を開く失敗は正常系なので頻発)、
-            // (2) 後に finalizer (~DisposableBase → Dispose(false)) が走った時点では
-            //     _core の ComObject が先に finalize 済みのことがあり、旧実装では
-            //     ObjectDisposedException が finalizer スレッドで発生してプロセスごと
-            //     クラッシュしていた (Lhamiel テストスイートで実測・再現)。
-            // ここで同期的に解放し、finalizer 自体を不要化する。
             var owned = _openStream is not null;
-            try { Dispose(true); } catch { /* cleanup は best effort */ }
-            // OpenCallback.Streams へ追加する前に失敗した場合（形式判定・Unknown 判定の
-            // 失敗を含む）、src の所有権はまだ _disposable 系列に移っていないため
-            // ここで直接閉じる。
-            if (dispose && !owned) { try { src.Dispose(); } catch { /* best effort */ } }
+            try { Dispose(true); } catch { }
+            if (dispose && !owned) { try { src.Dispose(); } catch { } }
             GC.SuppressFinalize(this);
             throw;
         }
@@ -364,7 +312,6 @@ public sealed class ArchiveReader : DisposableBase
 
     #region Events
 
-    /* --------------------------------------------------------------------- */
     ///
     /// FileExtracting
     ///
@@ -376,10 +323,8 @@ public sealed class ArchiveReader : DisposableBase
     /// そのファイル以降の処理がキャンセルされる。
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     public event EventHandler<ArchiveFileEventArgs> FileExtracting;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// FileExtracted
     ///
@@ -387,14 +332,12 @@ public sealed class ArchiveReader : DisposableBase
     /// 各ファイルの展開終了時に発火するイベント（成功・失敗問わず）。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public event EventHandler<ArchiveFileEventArgs> FileExtracted;
 
     #endregion
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Source
     ///
@@ -402,10 +345,8 @@ public sealed class ArchiveReader : DisposableBase
     /// Gets the archive path. Stream ベースで開いた場合は空文字を返す。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Source { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Format
     ///
@@ -413,10 +354,8 @@ public sealed class ArchiveReader : DisposableBase
     /// Gets the archive format.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public Format Format { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Items
     ///
@@ -424,10 +363,8 @@ public sealed class ArchiveReader : DisposableBase
     /// Gets the collection of archived items.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public IReadOnlyList<ArchiveEntity> Items { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Options
     ///
@@ -435,14 +372,12 @@ public sealed class ArchiveReader : DisposableBase
     /// Gets the options to extract the provided archive.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public ArchiveOption Options { get; }
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Save
     ///
@@ -455,10 +390,8 @@ public sealed class ArchiveReader : DisposableBase
     /// or empty, the method invokes as a test mode.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     public void Save(string dest) => Save(dest, null);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Save
     ///
@@ -474,10 +407,8 @@ public sealed class ArchiveReader : DisposableBase
     ///
     /// <param name="progress">Progress object.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public void Save(string dest, IProgress<Report> progress) => Save(dest, null, progress);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Save
     ///
@@ -497,35 +428,27 @@ public sealed class ArchiveReader : DisposableBase
     /// </param>
     /// <param name="progress">Progress object.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public unsafe void Save(string dest, uint[] src, IProgress<Report> progress)
     {
         ThrowIfDisposed();
 
-        // IInArchive::Extract は昇順ソート済みのインデックス配列を要求するため、非昇順や
-        // 重複を含む配列はそのまま渡さない。呼び出し側の配列を破壊しないようコピーして
-        // から正規化する。
         var indices = Normalize(src);
 
-        // 7z.dll は渡された index を検査せず内部配列を参照する (7zExtract.cpp / ZipHandler.cpp)。
-        // 範囲外の index (別 reader の ArchiveEntity 由来など) を渡すとアクセス違反で
-        // プロセスごと落ちうるため、native 呼び出し前に managed 側で拒否する。
-        // Normalize 後は昇順なので末尾だけ見れば足りる。
         if (indices is { Length: > 0 } && indices[^1] >= (uint)Items.Count)
             throw new ArgumentOutOfRangeException(nameof(src), indices[^1],
                 $"Index must be less than the number of items ({Items.Count}).");
 
         try
         {
+            var test = dest.HasValue() ? 0 : 1;
+            if (test != 0) indices = ExcludeFiltered(indices);
             var cb = CreateCallback(dest, indices, progress, null);
             var n    = (uint?)indices?.Length ?? uint.MaxValue;
-            var test = dest.HasValue() ? 0 : 1;
             ExtractWithCleanup(cb, indices, n, test);
         }
         finally { _password.Reset(); }
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Extract
     ///
@@ -537,14 +460,12 @@ public sealed class ArchiveReader : DisposableBase
     /// <param name="output">展開結果の書き込み先 Stream（呼び出し側所有）。</param>
     /// <param name="progress">進捗を報告するオブジェクト。</param>
     ///
-    /* --------------------------------------------------------------------- */
     public void Extract(int index, Stream output, IProgress<Report> progress = null)
     {
         ArgumentNullException.ThrowIfNull(output);
         Extract(new Dictionary<int, Stream> { { index, output } }, progress);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Extract
     ///
@@ -555,22 +476,16 @@ public sealed class ArchiveReader : DisposableBase
     /// <param name="outputs">インデックス → 書き込み先 Stream のマップ。</param>
     /// <param name="progress">進捗を報告するオブジェクト。</param>
     ///
-    /* --------------------------------------------------------------------- */
     public unsafe void Extract(IReadOnlyDictionary<int, Stream> outputs, IProgress<Report> progress = null)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(outputs);
         if (outputs.Count == 0) return;
 
-        // 展開対象の 7-zip インデックス配列を構築する（uint へ変換）。
-        // IInArchive::Extract は昇順ソート済みのインデックス配列を要求する。
-        // Dictionary のキー列挙順は仕様上不定なのでここで必ず昇順へ正規化する。
         var indices = new uint[outputs.Count];
         var i = 0;
         foreach (var key in outputs.Keys)
         {
-            // 負のキーは uint キャストで巨大値になり、7z.dll が無検査で配列参照して
-            // アクセス違反になりうる。範囲外キーも同様なので native 呼び出し前に拒否する。
             if (key < 0 || key >= Items.Count)
                 throw new ArgumentOutOfRangeException(nameof(outputs), key,
                     $"Index must be in the range [0, {Items.Count}).");
@@ -587,7 +502,6 @@ public sealed class ArchiveReader : DisposableBase
         finally { _password.Reset(); }
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Dispose
     ///
@@ -601,23 +515,10 @@ public sealed class ArchiveReader : DisposableBase
     /// false to release only unmanaged resources.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected override void Dispose(bool disposing)
     {
-        // finalizer 経路 (disposing == false) では他のマネージドオブジェクトに触らない。
-        // _core (source-generated ComObject)・Items・_disposable 内のオブジェクトはそれぞれ
-        // 自身が finalizable で、finalize 順序は不定。先に finalize 済みの ComObject の
-        // メソッド (Close 等) を呼ぶと ObjectDisposedException が finalizer スレッドで
-        // 発生し、プロセスごとクラッシュする (.NET の finalizer 未処理例外は致死)。
-        // ネイティブ側の解放は各 ComObject 自身の finalizer が担うため、ここでは参照を
-        // 切るだけでよい。
         if (!disposing)
         {
-            // ただし SevenZipLibrary の参照カウントだけは戻す。ここを省くと Dispose 漏れ
-            // 1 回で参照カウントが永久に 0 へ戻らず、以降に正しく Dispose された全インスタンスの
-            // 解放まで無効化される。ReleaseFromFinalizer は FinalRelease と DLL アンロードを
-            // 行わないため finalizer スレッドでも安全 (詳細は同メソッドの remarks)。
-            // 全体を保護する (finalizer スレッドの未処理例外は致死)。
             SevenZipLibrary.ReleaseFromFinalizerSafe(_lib);
 
             _lib          = null;
@@ -634,21 +535,14 @@ public sealed class ArchiveReader : DisposableBase
             catch (Exception e) { (errors ??= []).Add(e); }
         }
 
-        // パスワードキャッシュをクリアしてヒープ上の平文を除去する。
         Cleanup(() => _password?.Reset());
 
-        // Items (ArchiveCollection) を先に Dispose して内部 _core 参照を null 化する。
-        // これで Dispose 後に Items[i] がアクセスされても解放済み COM に触らない
-        // (ArchiveCollection.Dispose が _core = null を行う)。
         Cleanup(() => (Items as IDisposable)?.Dispose());
 
         if (_core != null)
         {
             var core = _core;
-            // Open に失敗した直後の Close は失敗しうるが、COM ラッパーと
-            // ライブラリ参照カウントの解放は続行する (ctor 失敗クリーンアップ経路)。
             Cleanup(core.Close);
-            // _lib は ctor で Acquire に失敗した場合のみ null (その場合 _core も生成前)
             Cleanup(() => _lib?.ReleaseComWrapper(core));
             _core = null;
         }
@@ -664,7 +558,6 @@ public sealed class ArchiveReader : DisposableBase
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
     ///
     /// OpenPath
     ///
@@ -672,10 +565,8 @@ public sealed class ArchiveReader : DisposableBase
     /// パスを開いて Stream を返す（コンストラクタチェイン用のヘルパー）。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static Stream OpenPath(string src) => Io.Open(src);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Hook
     ///
@@ -683,14 +574,12 @@ public sealed class ArchiveReader : DisposableBase
     /// Attaches the specified object as disposable.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private T Hook<T>(T src) where T : IDisposable
     {
         _disposable.Add(src);
         return src;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ApplyCodePage
     ///
@@ -698,7 +587,6 @@ public sealed class ArchiveReader : DisposableBase
     /// Open() 前に ZIP のファイル名デコード用コードページを設定する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static void ApplyCodePage(SevenZipLibrary.Lease lib, IInArchive core, ArchiveOption options)
     {
         ISetProperties setProps = null;
@@ -726,7 +614,6 @@ public sealed class ArchiveReader : DisposableBase
         }
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ThrowIfDisposed
     ///
@@ -739,13 +626,11 @@ public sealed class ArchiveReader : DisposableBase
     /// NullReferenceException になる。ArchiveCollection と同じく明示的な例外で早期検出する。
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     private void ThrowIfDisposed()
     {
         if (Disposed) throw new ObjectDisposedException(nameof(ArchiveReader));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Normalize
     ///
@@ -758,7 +643,6 @@ public sealed class ArchiveReader : DisposableBase
     /// そのまま渡せない。呼び出し側の配列は破壊しない。
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     private static uint[] Normalize(uint[] src)
     {
         if (src is null || src.Length < 2) return src;
@@ -766,7 +650,6 @@ public sealed class ArchiveReader : DisposableBase
         var dest = (uint[])src.Clone();
         Array.Sort(dest);
 
-        // 重複を前方へ詰めて切り詰める（ソート済みなので隣接比較で足りる）
         var n = 1;
         for (var i = 1; i < dest.Length; ++i)
         {
@@ -776,7 +659,32 @@ public sealed class ArchiveReader : DisposableBase
         return n == dest.Length ? dest : dest[..n];
     }
 
-    /* --------------------------------------------------------------------- */
+    /// <summary>
+    /// <see cref="ArchiveOption.Filter"/> に一致するエントリを検査対象から除いたインデックス配列を返す。
+    /// </summary>
+    /// <param name="src">昇順・重複なしのインデックス配列。null は全エントリを表す。</param>
+    /// <returns>除いた後の配列。Filter が未指定なら <paramref name="src"/> をそのまま返す。</returns>
+    private uint[] ExcludeFiltered(uint[] src)
+    {
+        if (Options.Filter is not { } filter) return src;
+
+        var dest = new List<uint>();
+        for (var i = 0; i < (src?.Length ?? Items.Count); ++i)
+        {
+            var index = src?[i] ?? (uint)i;
+            var item  = Items[(int)index];
+            try
+            {
+                if (!item.FullName.HasValue() || !filter(item)) dest.Add(index);
+            }
+            catch (Exception e) when (!CallbackBase.IsFatalException(e))
+            {
+                throw new SevenZipException(SevenZipCode.UnknownError, e);
+            }
+        }
+        return [.. dest];
+    }
+
     ///
     /// CreateCallback
     ///
@@ -785,7 +693,6 @@ public sealed class ArchiveReader : DisposableBase
     /// specified arguments.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private ExtractCallback CreateCallback(string dest, uint[] src, IProgress<Report> progress,
         IReadOnlyDictionary<int, Stream> streamOutputs)
     {
@@ -808,17 +715,15 @@ public sealed class ArchiveReader : DisposableBase
         Exception operationError = null;
         try
         {
-            // 入力書庫 (およびボリューム) の Stream は open 時の OpenCallback に通知先が
-            // 固定されている。そのままだと展開中の読み取り失敗が ExtractCallback.Exceptions に
-            // 積まれず、ThrowIfError が元の IOException を失った汎用例外を投げる。
-            // 展開の間だけ通知先を ExtractCallback へ付け替え、通知済みフラグも操作ごとに戻す。
             AttachInputStreams(callback.ErrorHandler);
             try
             {
                 int code;
+                callback.IsTest = test != 0;
                 fixed (uint* p = indices) { code = _core.Extract(p, count, test, callback); }
                 GC.KeepAlive(callback);
                 callback.ThrowIfError(code, checkPassword: true);
+                callback.ThrowIfError(callback.RestoreDirectoryAttributes());
             }
             finally { AttachInputStreams(_openCallback?.ErrorHandler); }
         }
@@ -828,13 +733,14 @@ public sealed class ArchiveReader : DisposableBase
         try { callback.Dispose(); }
         catch (Exception error) { cleanupError = error; }
 
+        callback.FinishPending();
+
         if (operationError is not null && cleanupError is not null)
             throw new AggregateException("Extraction and its cleanup both failed.", operationError, cleanupError);
         if (operationError is not null) ExceptionDispatchInfo.Capture(operationError).Throw();
         if (cleanupError is not null) ExceptionDispatchInfo.Capture(cleanupError).Throw();
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// AttachInputStreams
     ///
@@ -849,14 +755,12 @@ public sealed class ArchiveReader : DisposableBase
     /// OpenCallback.Streams は先頭 Stream と open 時に開いた全ボリュームを保持している。
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     private void AttachInputStreams(Action<Exception> handler)
     {
         if (_openCallback is null) return;
         foreach (var stream in _openCallback.Streams) stream.ResetErrorHandler(handler);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// RaiseFileExtracting / RaiseFileExtracted
     ///
@@ -864,7 +768,6 @@ public sealed class ArchiveReader : DisposableBase
     /// 外部 Action 経由で各イベントを発火するヘルパー。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private void RaiseFileExtracting(ArchiveFileEventArgs args) =>
         FileExtracting?.Invoke(this, args);
 
@@ -874,15 +777,11 @@ public sealed class ArchiveReader : DisposableBase
     #endregion
 
     #region Fields
-    private IInArchive _core;  // Dispose で null 化するため readonly ではない
-    // finalizer 経路で参照カウントだけを戻すために保持する (_disposable にも入っているが、
-    // finalizer では _disposable 全体を Dispose できないため個別に参照が必要)。
+    private IInArchive _core;
     private SevenZipLibrary.Lease _lib;
     private readonly PasswordQuery _password;
     private readonly DisposableContainer _disposable = new();
-    // Prevent GC from collecting stream/callback whose CCWs are held by native 7-Zip.
     private object _openStream;
-    // 展開操作の間だけ入力 Stream のエラー通知先を付け替えるため、型付きで保持する。
     private OpenCallback _openCallback;
     #endregion
 }

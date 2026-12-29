@@ -23,7 +23,6 @@ using System.Linq;
 using System.Runtime.InteropServices;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// CompressionOptionSetter
 ///
@@ -31,12 +30,10 @@ namespace Cube.FileSystem.SevenZip;
 /// Provides the functionality to set optional settings for archives.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 internal class CompressionOptionSetter
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CompressionOptionSetter
     ///
@@ -47,7 +44,6 @@ internal class CompressionOptionSetter
     ///
     /// <param name="options">Archive options.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public CompressionOptionSetter(CompressionOption options) =>
         Options = options ?? throw new ArgumentNullException();
 
@@ -55,7 +51,6 @@ internal class CompressionOptionSetter
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Options
     ///
@@ -63,14 +58,12 @@ internal class CompressionOptionSetter
     /// Gets the archive options.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public CompressionOption Options { get; }
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// From
     ///
@@ -84,7 +77,6 @@ internal class CompressionOptionSetter
     ///
     /// <returns>CompressionOptionSetter object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static CompressionOptionSetter From(Format format, CompressionOption options) => format switch
     {
         Format.Zip      => new ZipOptionSetter(options),
@@ -93,7 +85,6 @@ internal class CompressionOptionSetter
         _               => new CompressionOptionSetter(options),
     };
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Invoke
     ///
@@ -103,21 +94,16 @@ internal class CompressionOptionSetter
     ///
     /// <param name="dest">Archive object.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public void Invoke(ISetProperties dest)
     {
         if (dest == null) return;
 
-        // 1. フォーマット固有の既知キー (cp / m / em / 0 など) を集める
         var src = new Dictionary<string, PropVariant>();
         Invoke(src);
 
-        // 2. 共通キー x (CompressionLevel) / mt (ThreadCount) を追加
         src["x"]  = PropVariant.Create((uint)Options.CompressionLevel);
-        src["mt"] = PropVariant.Create((uint)Options.ThreadCount);
+        if (Options.ThreadCount > 0) src["mt"] = PropVariant.Create((uint)Options.ThreadCount);
 
-        // 3. CustomParameters をマージ（ユーザー指定が既知キーより優先）
-        //    全ての値は BSTR (文字列) として注入する。7z.dll 側が必要に応じて数値解釈する。
         var custom = Options.CustomParameters;
         if (custom is not null)
         {
@@ -151,9 +137,6 @@ internal class CompressionOptionSetter
         finally
         {
             obj.Free();
-            // VT_BSTR 等のネイティブバッファを保持する PropVariant を解放する。
-            // GCHandle.Free() はピン解除のみで BSTR は解放しないため、明示的に Clear() を呼ぶ。
-            // (AddCompressionMethod / AddEncryptionMethod / CustomParameters の文字列値が該当)
             for (var i = 0; i < v.Length; i++)
             {
                 if (v[i].VarType == VarEnum.VT_BSTR ||
@@ -166,7 +149,6 @@ internal class CompressionOptionSetter
         }
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Invoke
     ///
@@ -176,17 +158,14 @@ internal class CompressionOptionSetter
     ///
     /// <param name="dest">Collection of options.</param>
     ///
-    /* --------------------------------------------------------------------- */
     protected virtual void Invoke(IDictionary<string, PropVariant> dest)
     {
-        // Encoding が指定されていれば優先、それ以外は CodePage enum を使用
         if (!Options.IsDefaultCodePage())
         {
             dest.Add("cp", PropVariant.Create(Options.ResolveCodePage()));
         }
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// AddCompressionMethod
     ///
@@ -202,7 +181,6 @@ internal class CompressionOptionSetter
     /// </param>
     /// <param name="supported">サポートされる圧縮メソッドの配列。</param>
     ///
-    /* --------------------------------------------------------------------- */
     protected void AddCompressionMethod(
         IDictionary<string, PropVariant> dest,
         string key,

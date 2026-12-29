@@ -22,7 +22,6 @@ using System.IO;
 using System.Threading;
 namespace Cube.FileSystem;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Io
 ///
@@ -30,12 +29,10 @@ namespace Cube.FileSystem;
 /// Provides functionality to do something to a path, file, or directory.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public static class Io
 {
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Configure
     ///
@@ -45,10 +42,8 @@ public static class Io
     ///
     /// <param name="src">I/O controller.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public static void Configure(IoController src) => Interlocked.Exchange(ref _controller, src);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Exists
     ///
@@ -60,10 +55,8 @@ public static class Io
     ///
     /// <returns>true for exists.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static bool Exists(string path) => _controller.Exists(path);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// IsDirectory
     ///
@@ -75,10 +68,8 @@ public static class Io
     ///
     /// <returns>true for exists and is directory.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static bool IsDirectory(string path) => _controller.IsDirectory(path);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Get
     ///
@@ -90,11 +81,9 @@ public static class Io
     ///
     /// <returns>Entity object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     [Obsolete("Use the constructor of the Entity class instead.")]
     public static Entity Get(string path) => new(_controller.GetEntitySource(path), true);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Open
     ///
@@ -106,10 +95,8 @@ public static class Io
     ///
     /// <returns>Read-only stream.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static FileStream Open(string path) => _controller.Open(path);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Open
     ///
@@ -122,10 +109,8 @@ public static class Io
     ///
     /// <returns>読み取り専用ストリーム。</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static FileStream Open(string path, FileShare share) => _controller.Open(path, share);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Create
     ///
@@ -137,14 +122,14 @@ public static class Io
     ///
     /// <returns>FileStream object to write.</returns>
     ///
-    /* --------------------------------------------------------------------- */
+    /// <remarks>既存ファイルは切り詰める (内容は 0 バイトになる)。</remarks>
+    ///
     public static FileStream Create(string path)
     {
         CreateDirectory(GetDirectoryName(path));
         return _controller.Create(path);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CreateDirectory
     ///
@@ -155,13 +140,11 @@ public static class Io
     ///
     /// <param name="path">Path to create.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public static void CreateDirectory(string path)
     {
         if (path.HasValue() && !Exists(path)) _controller.CreateDirectory(path);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetAttributes
     ///
@@ -172,13 +155,11 @@ public static class Io
     /// <param name="path">Target path.</param>
     /// <param name="attr">Attributes to set.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public static void SetAttributes(string path, FileAttributes attr)
     {
         if (Exists(path)) _controller.SetAttributes(path, attr);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetCreationTime
     ///
@@ -190,11 +171,9 @@ public static class Io
     /// <param name="path">Target path.</param>
     /// <param name="time">Creation time.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public static void SetCreationTime(string path, DateTime time) =>
         Set(path, e => _controller.SetCreationTime(e, time));
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetLastWriteTime
     ///
@@ -206,11 +185,9 @@ public static class Io
     /// <param name="path">Target path.</param>
     /// <param name="time">Last updated time.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public static void SetLastWriteTime(string path, DateTime time) =>
         Set(path, e => _controller.SetLastWriteTime(e, time));
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetLastAccessTime
     ///
@@ -222,11 +199,9 @@ public static class Io
     /// <param name="path">Target path.</param>
     /// <param name="time">Last accessed time.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public static void SetLastAccessTime(string path, DateTime time) =>
         Set(path, e => _controller.SetLastAccessTime(e, time));
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetTime
     ///
@@ -239,7 +214,6 @@ public static class Io
     /// <param name="write">Last updated time.</param>
     /// <param name="access">Last accessed time.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public static void SetTime(string path, DateTime create, DateTime write, DateTime access) => Set(path, e =>
     {
         _controller.SetCreationTime(e, create);
@@ -247,7 +221,6 @@ public static class Io
         _controller.SetLastAccessTime(e, access);
     });
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Delete
     ///
@@ -259,7 +232,6 @@ public static class Io
     ///
     /// <param name="path">Path to delete.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public static void Delete(string path)
     {
         if (!Exists(path)) return;
@@ -267,7 +239,8 @@ public static class Io
         var entity = GetEntity(path);
         if ((entity.Attributes & FileAttributes.ReparsePoint) != 0)
         {
-            // 再解析ポイントの子を列挙するとリンク先を削除してしまうため、リンク自体だけを削除する。
+            if ((entity.Attributes & FileAttributes.ReadOnly) != 0)
+                SetAttributes(path, entity.Attributes & ~FileAttributes.ReadOnly);
             _controller.Delete(path);
         }
         else if (entity.IsDirectory)
@@ -284,7 +257,6 @@ public static class Io
         }
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Move
     ///
@@ -302,23 +274,32 @@ public static class Io
     /// after the rename has completed, it is moved back and the original exception
     /// is rethrown. If the move itself fails
     /// before completing, the original destination is restored on a best-effort
-    /// basis (if the restore itself fails, the original file remains as a hidden
-    /// ".name.guid.bak" file next to the destination and the exception may be
-    /// replaced by the restore failure). If it fails
+    /// basis (if the restore itself fails, the original file remains as a
+    /// ".name.guid.bak" file (dot-prefixed, without the hidden attribute) next
+    /// to the destination and the exception may be replaced by the restore
+    /// failure). If only the removal of the set-aside file fails after a
+    /// successful replacement, an exception is thrown although the destination
+    /// has already been replaced. If it fails
     /// after the rename has completed (for example while resetting the
     /// timestamps), the destination already holds the new content and cannot be
     /// restored: the set-aside file is removed (ignoring failures), and the original
     /// exception is rethrown. For a directory, the same rules apply to each file.
+    /// A directory cannot be moved onto itself (including a rename that only
+    /// changes the letter case), into its own subdirectory, or onto a file;
+    /// an IOException is thrown before anything is changed. Files added to the
+    /// source directory during the move are kept, and an IOException is thrown.
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     public static void Move(string src, string dest, bool overwrite)
     {
-        if (IsDirectory(src)) MoveRecursive(src, dest, overwrite);
+        if (IsDirectory(src))
+        {
+            ThrowIfInvalidDestination(src, dest);
+            MoveRecursive(src, dest, overwrite);
+        }
         else MoveOne(src, dest, overwrite);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Copy
     ///
@@ -330,14 +311,21 @@ public static class Io
     /// <param name="dest">Destination path.</param>
     /// <param name="overwrite">Overwrite or not.</param>
     ///
-    /* --------------------------------------------------------------------- */
+    /// <remarks>
+    /// A directory cannot be copied onto itself, into its own subdirectory,
+    /// or onto a file; an IOException is thrown before anything is changed.
+    /// </remarks>
+    ///
     public static void Copy(string src, string dest, bool overwrite)
     {
-        if (IsDirectory(src)) CopyRecursive(src, dest, overwrite);
+        if (IsDirectory(src))
+        {
+            ThrowIfInvalidDestination(src, dest);
+            CopyRecursive(src, dest, overwrite);
+        }
         else CopyOne(src, dest, overwrite);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Combine
     ///
@@ -349,10 +337,8 @@ public static class Io
     ///
     /// <returns>Combined path.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string Combine(params string[] paths) => _controller.Combine(paths);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetFileName
     ///
@@ -366,10 +352,8 @@ public static class Io
     /// Filename and extension of the specified path string.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string GetFileName(string src) => _controller.GetFileName(src);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetBaseName
     ///
@@ -384,10 +368,8 @@ public static class Io
     /// Filename of the specified path string without the extension.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string GetBaseName(string src) => _controller.GetBaseName(src);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetExtension
     ///
@@ -399,10 +381,8 @@ public static class Io
     ///
     /// <returns>Extension of the specified path string.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string GetExtension(string src) => _controller.GetExtension(src);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetDirectoryName
     ///
@@ -414,10 +394,8 @@ public static class Io
     ///
     /// <returns>Directory name for the specified path.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string GetDirectoryName(string src) => _controller.GetDirectoryName(src);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetFiles
     ///
@@ -451,14 +429,12 @@ public static class Io
     /// pattern and option, or an empty array if no files are found.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static IEnumerable<string> GetFiles(
         string path,
         string pattern = "*",
         SearchOption option = SearchOption.TopDirectoryOnly
     ) => _controller.GetFiles(path, pattern, option);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetDirectories
     ///
@@ -493,7 +469,6 @@ public static class Io
     /// are found.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static IEnumerable<string> GetDirectories(
         string path,
         string pattern = "*",
@@ -504,7 +479,6 @@ public static class Io
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetController
     ///
@@ -515,17 +489,14 @@ public static class Io
     ///
     /// <returns>IoController object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     internal static IoController GetController() => _controller;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CreateDirectory
     ///
     /// <summary>
     /// Creates a directory and sets the attributes.
     /// </summary>
-    /* --------------------------------------------------------------------- */
     private static void CreateDirectory(string path, Entity src)
     {
         CreateDirectory(path);
@@ -535,7 +506,6 @@ public static class Io
         SetAttributes(path, src.Attributes);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetUnlockAttributes
     ///
@@ -543,13 +513,11 @@ public static class Io
     /// Get file attributes to allow modification.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static FileAttributes GetUnlockAttributes(FileAttributes src) =>
         src.HasFlag(FileAttributes.Directory) ?
         FileAttributes.Normal | FileAttributes.Directory :
         FileAttributes.Normal;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Set
     ///
@@ -557,7 +525,6 @@ public static class Io
     /// Unlocks the specified file and invokes the specified setter action.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static void Set(string path, Action<string> setter)
     {
         if (!Exists(path)) return;
@@ -572,7 +539,6 @@ public static class Io
         }
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CopyRecursive
     ///
@@ -581,16 +547,15 @@ public static class Io
     /// recursively.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static void CopyRecursive(string src, string dest, bool overwrite)
     {
         ThrowIfReparsePoint(src, "copy");
+        ThrowIfFile(dest);
         if (!Exists(dest)) CreateDirectory(dest, new(src));
         foreach (var e in GetFiles(src)) CopyOne(e, Combine(dest, GetFileName(e)), overwrite);
         foreach (var e in GetDirectories(src)) CopyRecursive(e, Combine(dest, GetFileName(e)), overwrite);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CopyOne
     ///
@@ -598,14 +563,12 @@ public static class Io
     /// Copies the file.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static void CopyOne(string src, string dest, bool overwrite)
     {
         ThrowIfReparsePoint(src, "copy");
         MoveOrCopy(src, dest, (s, d) => _controller.Copy(s, d, overwrite));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// MoveRecursive
     ///
@@ -614,17 +577,32 @@ public static class Io
     /// recursively.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static void MoveRecursive(string src, string dest, bool overwrite)
     {
         ThrowIfReparsePoint(src, "move");
+        ThrowIfFile(dest);
         if (!Exists(dest)) CreateDirectory(dest, new(src));
         foreach (var e in GetFiles(src)) MoveOne(e, Combine(dest, GetFileName(e)), overwrite);
         foreach (var e in GetDirectories(src)) MoveRecursive(e, Combine(dest, GetFileName(e)), overwrite);
-        Delete(src);
+        DeleteEmptyDirectory(src);
     }
 
-    /* --------------------------------------------------------------------- */
+    /// <summary>
+    /// 読み取り専用を外して空のフォルダーを削除する。失敗したときは元の属性へ戻す。
+    /// </summary>
+    private static void DeleteEmptyDirectory(string path)
+    {
+        var attributes = GetEntity(path).Attributes;
+        SetAttributes(path, FileAttributes.Normal | FileAttributes.Directory);
+        try { _controller.Delete(path); }
+        catch
+        {
+            try { SetAttributes(path, attributes); }
+            catch { }
+            throw;
+        }
+    }
+
     ///
     /// MoveOne
     ///
@@ -632,7 +610,6 @@ public static class Io
     /// Moves the file.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static void MoveOne(string src, string dest, bool overwrite)
     {
         ThrowIfReparsePoint(src, "move");
@@ -645,15 +622,13 @@ public static class Io
         var fullDest = Path.GetFullPath(dest);
         var directory = Path.GetDirectoryName(fullDest) ??
             throw new IOException($"Could not resolve the destination directory: {dest}");
-        var tmp = Combine(directory, $".{Path.GetFileName(fullDest)}.{Guid.NewGuid():n}.bak");
+        var tmp = Combine(directory, GetBackupName(Path.GetFileName(fullDest)));
         try
         {
             move(dest, tmp);
         }
         catch
         {
-            // 退避の rename が完了した後のメタデータ再設定の失敗では、dest が退避先へ
-            // 移ったままになる。dest が無く退避先がある場合は元へ戻し、元の例外を伝播する。
             if (!Exists(dest) && Exists(tmp)) TryMove(tmp, dest);
             throw;
         }
@@ -664,14 +639,72 @@ public static class Io
         }
         catch
         {
-            // rename 自体が完了した後のメタデータ再設定の失敗では、dest は既に新内容へ置換済みで
-            // 復元できない (File.Move が「既に存在する」例外で元の例外を置換してしまう)。
-            // この場合は退避ファイルを整理するだけにして、元の例外を伝播する。
             if (HasMoved(src, dest)) TryDelete(tmp);
-            else move(tmp, dest); // recover
+            else move(tmp, dest);
             throw;
         }
         Delete(tmp);
+    }
+
+    /// <summary>
+    /// 上書き移動で使う退避ファイル名 ".name.guid.bak" を作る。
+    /// </summary>
+    /// <remarks>
+    /// ファイル名の上限は 255 文字のため、超える分は name 部分を切り詰める。
+    /// サロゲートペアの途中では切らない。
+    /// </remarks>
+    private static string GetBackupName(string name)
+    {
+        var suffix = $".{Guid.NewGuid():n}.bak";
+        var length = Math.Min(name.Length, 255 - 1 - suffix.Length);
+        if (length < name.Length && char.IsHighSurrogate(name[length - 1])) length--;
+        return $".{name[..length]}{suffix}";
+    }
+
+    /// <summary>
+    /// フォルダーの移動・コピーで、宛先が移動元自身かその配下、または既存のファイルなら拒否する。
+    /// </summary>
+    /// <remarks>
+    /// 無限再帰と移動元の消失を防ぐため、何も変更する前に判定する。
+    /// 文字列の比較に加えて、junction などの別表記を解決した実体のパスでも比較する。
+    /// 移動元自体がリンクの場合は、後段の再解析ポイントの拒否に任せる。
+    /// </remarks>
+    private static void ThrowIfInvalidDestination(string src, string dest)
+    {
+        static string normalize(string e) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(e));
+
+        var invalid = IsSameOrDescendant(normalize(src), normalize(dest));
+        if (!invalid && (GetEntity(src).Attributes & FileAttributes.ReparsePoint) == 0)
+        {
+            var from = FinalPath.Resolve(src);
+            var to   = from is null ? null : FinalPath.Resolve(dest);
+            invalid = to is not null && IsSameOrDescendant(from, to);
+        }
+
+        if (invalid) throw new IOException($"The destination path is inside the source directory: {dest}");
+        ThrowIfFile(dest);
+    }
+
+    /// <summary>
+    /// 正規化済みの path が directory 自身かその配下かを、大文字小文字を無視して判定する。
+    /// </summary>
+    private static bool IsSameOrDescendant(string directory, string path)
+    {
+        var root = Path.EndsInDirectorySeparator(directory) ?
+                   directory :
+                   directory + Path.DirectorySeparatorChar;
+
+        return path.Equals(directory, StringComparison.OrdinalIgnoreCase) ||
+               path.StartsWith(root, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// フォルダーの宛先が既存のファイルなら拒否する。
+    /// </summary>
+    private static void ThrowIfFile(string dest)
+    {
+        if (Exists(dest) && !IsDirectory(dest))
+            throw new IOException($"The destination path is a file: {dest}");
     }
 
     /// <summary>
@@ -689,7 +722,7 @@ public static class Io
     private static void TryMove(string src, string dest)
     {
         try { MoveOrCopy(src, dest, _controller.Move); }
-        catch { /* best effort */ }
+        catch { }
     }
 
     /// <summary>
@@ -698,10 +731,9 @@ public static class Io
     private static void TryDelete(string path)
     {
         try { Delete(path); }
-        catch { /* best effort */ }
+        catch { }
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// MoveOrCopy
     ///
@@ -709,7 +741,6 @@ public static class Io
     /// Unlocks the specified file and invokes the specified move or copy
     /// action.
     /// </summary>
-    /* --------------------------------------------------------------------- */
     private static void MoveOrCopy(string src, string dest, Action<string, string> action)
     {
         CreateDirectory(GetDirectoryName(dest));

@@ -31,7 +31,7 @@ namespace Cube.FileSystem.SevenZip;
 /// アーカイブ作成（新規・更新）のコールバック関数を表す。
 /// </summary>
 /// <remarks>
-/// IArchiveUpdateCallback および ICryptoGetTextPassword2 を実装し、
+/// IArchiveUpdateCallback、ICryptoGetTextPassword、ICryptoGetTextPassword2 を実装し、
 /// 7-zip の UpdateItems 操作に必要な全コールバックを処理する。
 ///
 /// 2つのモードで動作する：
@@ -39,7 +39,8 @@ namespace Cube.FileSystem.SevenZip;
 /// - 更新モード（<see cref="_plan"/> が非 null）: UpdatePlan に基づいて Keep/Replace/Add を処理する。
 /// </remarks>
 [GeneratedComClass]
-internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallback, ICryptoGetTextPassword2
+internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallback,
+    ICryptoGetTextPassword, ICryptoGetTextPassword2
 {
     #region Constructors
 
@@ -52,8 +53,8 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
     {
         _items = items;
         TotalCount = items.Count;
-        // 全アイテムのバイト数を合計して進捗報告の分母とする
         TotalBytes = items.Sum(e => e.Length);
+        _completedCount = items.Count(HasNoData);
     }
 
     /// <summary>
@@ -68,20 +69,14 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
     {
         _items = items;
         _plan  = plan;
-        // 更新モードでは出力アーカイブの総アイテム数はプランが決定する
         TotalCount = plan.TotalCount;
-        // 新規/置換アイテムのバイト数に加え、保持アイテムのバイト数も総量に含める
         TotalBytes = items.Sum(e => e.Length) + existingBytes;
+        _completedCount = plan.Entries.Count(e => e.NewItemIndex < 0 || HasNoData(items[e.NewItemIndex]));
     }
 
     #endregion
 
     #region Properties
-
-    /// <summary>
-    /// 圧縮ファイルの保存先パスを取得または設定する。
-    /// </summary>
-    public string Destination { get; init; }
 
     /// <summary>
     /// 更新元の既存アーカイブ (更新モードのみ) を取得または設定する。
@@ -100,6 +95,16 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
     /// null または空文字の場合はパスワードなしのアーカイブを作成する。
     /// </remarks>
     public string Password { get; init; }
+
+    /// <summary>
+    /// 更新元アーカイブの読み取りパスワードを取得または設定する。
+    /// </summary>
+    public string SourcePassword { get; init; }
+
+    /// <summary>
+    /// 破棄時に削除できなかった一時コピー用フォルダーを取得する。削除できた場合は null。
+    /// </summary>
+    public string UndeletedDirectory { get; private set; }
 
     /// <summary>
     /// ファイル圧縮開始時に呼び出されるイベントハンドラ。null の場合は発火しない。
@@ -126,7 +131,6 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
     /// </remarks>
     public int SetTotal(ulong bytes)
     {
-        // コンストラクタで設定済みの TotalBytes を使用するため bytes は無視する
         return Report(ProgressState.Prepare, Current());
     }
 
@@ -151,21 +155,13 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
     {
         var value = bytes != IntPtr.Zero ? Marshal.ReadInt64(bytes) : 0L;
 
-        // ZIP Ultra 等のマルチスレッド圧縮では SetCompleted が並行呼び出しされうるため、
-        // _maxCompletedBytes と Bytes の更新を同一 lock で保護する（Bytes 代入を lock 外に
-        // 置くと、古いスナップショットが後から書き戻されて進捗が後退しうる）。
-        // lock 範囲は小さく保ち、Report 呼び出しは lock 外で行う (再入デッドロック回避)。
         lock (_completedLock)
         {
             if (value > _maxCompletedBytes) _maxCompletedBytes = value;
 
-            // 100% 超過で進捗 UI がおかしくならないよう TotalBytes を上限とする
-            // (completeValue は complexity 尺度でエントリ毎のヘッダ定数等を含むため、
-            //  純粋なファイルサイズ合計である TotalBytes を僅かに超えることがある)
             Bytes = TotalBytes > 0 && _maxCompletedBytes > TotalBytes ? TotalBytes : _maxCompletedBytes;
         }
 
-        // 50ms 以内の連続呼び出しは進捗報告をスキップしてコールバックのオーバーヘッドを削減する
         var now = Environment.TickCount64;
         if (now - _lastReportedTicks < ReportIntervalMs)
             return (int)SevenZipCode.Success;
@@ -190,25 +186,21 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
     {
         if (_plan is not null)
         {
-            // 更新モード: UpdatePlan のエントリに基づいて各フラグを設定する
             var entry = _plan.Entries[index];
             if (entry.IsNewOrReplaced)
             {
-                // 新規または置換: 新しいデータとプロパティを要求する
                 newdata = 1;
                 newprop = 1;
-                indexInArchive = entry.OriginalIndex; // 対応する元インデックス（新規は uint.MaxValue）
+                indexInArchive = entry.OriginalIndex;
             }
             else if (entry.RenameTo is not null)
             {
-                // 保持 + rename: データは既存のまま、プロパティだけ新しい値を要求する
                 newdata = 0;
                 newprop = 1;
                 indexInArchive = entry.OriginalIndex;
             }
             else
             {
-                // 保持: 既存アーカイブからデータとプロパティをそのままコピーする
                 newdata = 0;
                 newprop = 0;
                 indexInArchive = entry.OriginalIndex;
@@ -216,17 +208,14 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
         }
         else
         {
-            // 新規作成モード: 全アイテムを新規として扱う
             newdata = 1;
             newprop = 1;
-            indexInArchive = uint.MaxValue; // 既存アーカイブには対応エントリなし
+            indexInArchive = uint.MaxValue;
         }
 
-        // 新規アイテムリスト内のインデックスを解決して進捗アイテムを取得する
         var i = ResolveItemIndex(index);
         var e = (i >= 0 && i < _items.Count) ? _items[i] : null;
 
-        // アイテムが変わった場合は準備フェーズの進捗を報告する
         if (UpdateItemProgress(index))
             return Report(ProgressState.Prepare, e);
 
@@ -242,23 +231,17 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
     /// <returns>操作結果コード。</returns>
     public int GetProperty(uint index, ItemPropId pid, ref PropVariant value)
     {
-        // rename エントリの場合: プランから元情報を参照して必要最小限のプロパティだけ返す
         if (_plan is not null && index < _plan.Entries.Length)
         {
             var entry = _plan.Entries[index];
             if (!entry.IsNewOrReplaced && entry.RenameTo is not null)
             {
-                // Path は新しい名前に差し替える。
                 if (pid == ItemPropId.Path)
                 {
                     value.Set(entry.RenameTo);
                     return (int)SevenZipCode.Success;
                 }
 
-                // Path 以外も空値を返してはならない: rename は newprop=1 で返すため、7-Zip は
-                // プロパティを既存アーカイブから補完せず、このコールバックの値だけで項目を組み立てる
-                // (7z: mtime/ctime/atime/attrib が消える、ZIP: 時刻 0・IsDir=false になる)。
-                // 本家 UI (UI/Common/UpdateCallback.cpp) と同じく、元書庫の該当エントリの値を返す。
                 return GetSourceProperty(entry.OriginalIndex, pid, ref value);
             }
         }
@@ -266,7 +249,6 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
         var i = ResolveItemIndex(index);
         if (i < 0)
         {
-            // 保持アイテムの場合: 7-zip は newprop=0 のため通常呼ばれないが安全のため処理する
             value.Clear();
             return (int)SevenZipCode.Success;
         }
@@ -274,57 +256,45 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
         var src = (i >= 0 && i < _items.Count) ? _items[i] : null;
         if (src is null) return (int)SevenZipCode.Unavailable;
 
-        // アイテムが変わった場合は進捗を更新する（GetProperty は GetUpdateItemInfo より先に呼ばれる場合がある）
         var indexChanged = UpdateItemProgress(index);
 
         switch (pid)
         {
             case ItemPropId.Path:
-                // アーカイブ内の相対パスを設定する
                 value.Set(src.RelativeName);
                 break;
             case ItemPropId.Attributes:
-                // ファイル属性（隠しファイル、読み取り専用など）を設定する
                 value.Set((uint)src.Attributes);
                 break;
             case ItemPropId.IsDirectory:
-                // ディレクトリかどうかを設定する
                 value.Set(src.IsDirectory);
                 break;
             case ItemPropId.IsAnti:
-                // Anti アイテム（削除マーカー）は常に false を設定する
                 value.Set(false);
                 break;
             case ItemPropId.CreationTime:
-                // ファイルの作成日時を設定する
                 value.Set(src.CreationTime);
                 break;
             case ItemPropId.LastAccessTime:
-                // ファイルの最終アクセス日時を設定する
                 value.Set(src.LastAccessTime);
                 break;
             case ItemPropId.LastWriteTime:
-                // ファイルの最終更新日時を設定する
                 value.Set(src.LastWriteTime);
                 break;
             case ItemPropId.Size:
-                // ファイルサイズを ulong として設定する
                 value.Set((ulong)src.Length);
                 break;
             case ItemPropId.Comment:
-                // コメントが設定されている場合のみ値をセットする（ZIP 形式専用）
                 if (src.Comment is not null) value.Set(src.Comment);
                 else value.Clear();
                 break;
             default:
-                // 未知のプロパティ ID は空値を返す
                 value.Clear();
                 break;
         }
 
         if (indexChanged)
         {
-            // アイテムが変わった場合は準備フェーズの進捗を報告する
             return Report(ProgressState.Prepare, src);
         }
 
@@ -341,41 +311,42 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
     {
         var resolved = ResolveItemIndex(index);
 
-        // 最後に開いたエントリとして記録する (対応する SetOperationResult と進捗が読む)。
-        // 7-Zip は GetStream(k) → SetOperationResult(k) → GetStream(k+1) を直列に呼ぶので、
-        // 次の GetStream までの間はこの値が「処理中のエントリ」を一意に指す。
-        // 保持アイテム (resolved < 0) でも -1 を書き、前エントリの値を持ち越さない
-        // (持ち越すと保持アイテムの SetOperationResult が無関係な新規エントリを報告する)。
         Volatile.Write(ref _openedIndex, resolved);
 
         if (resolved < 0)
         {
-            // 保持アイテムの場合: 7-zip が既存アーカイブから直接コピーするためストリーム不要
+            _opened = true;
+            Count = _completedCount;
             stream = null;
             return (int)SevenZipCode.Success;
         }
 
         var dest = default(ISequentialInStream);
         var src  = Current(resolved);
+        _opened = true;
+        Count = _completedCount;
 
-        // FileCompressing イベントを発火する（ファイル読み取りの直前）
         if (FireFileEvent(OnFileStarted, src, resolved))
         {
             stream = null;
             return (int)SevenZipCode.Cancel;
         }
+        lock (_stateLock) _pending.Add(resolved);
 
         try
         {
-            // ファイルを開いてストリームを生成する処理を Run でラップする
             return Run(() => {
-                dest = Open(src);
+                try { dest = Open(src); }
+                catch (Exception e) when (!IsFatalException(e))
+                {
+                    if (Complete(resolved)) FireFileEvent(OnFileFinished, src, resolved);
+                    throw;
+                }
                 return (int)SevenZipCode.Success;
             }, ProgressState.Start, src);
         }
         finally
         {
-            // 例外が発生した場合でも out パラメータを確実に設定する
             stream = dest;
         }
     }
@@ -387,53 +358,71 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
     /// <returns>操作結果コード。</returns>
     public int SetOperationResult(SevenZipCode code)
     {
-        // 処理開始時に index と entity をローカルへ確定し、イベント・例外・進捗で同じ組を使う。
-        // 呼び出しスレッドは対応する GetStream と異なりうる (7z の LZMA2 ブロック MT では
-        // k の終了が k+1 を開くスレッドから届く) ため、スレッド単位ではなくインスタンスで
-        // 保持している「最後に開いたエントリ」を読む。
-        // ここで -1 に戻す (消費する) ことはしない: エントリ間に届く SetCompleted の
-        // 進捗 (Current()) が null になり、進捗表示の対象ファイルが途切れるため。
         var index = Volatile.Read(ref _openedIndex);
         var current = Current(index);
-        // Stream 早期解放の設計メモ (検証済の現時点での結論):
-        // 以下の 2 案で早期解放を試みたがどちらも破綻したため、Dispose 時一括解放に集約している:
-        //
-        // 案 A: SetOperationResult で _currentStream を即時 Dispose
-        //   → ZIP のマルチスレッド圧縮 (ZIP Ultra 等) では GetStream / SetOperationResult 自体は
-        //      直列だが、SetOperationResult は入力を圧縮スレッドへ渡した時点で呼ばれ、
-        //      ストリームの使用期間はエントリ間で重なる。_currentStream が次エントリで上書きされ、
-        //      誤って使用中の stream を Dispose → MarshalDirectiveException (0x80131522)
-        //
-        // 案 B: Read で EOF 到達を検知して SetCompleted 時に CleanupFinishedStreams
-        //   → ZIP Ultra のマルチスレッド圧縮では Read 完了後も 7z.dll が stream を保持し
-        //      続ける経路があり、Dispose 後に COM 経由でアクセスされて同じく例外
-        //
-        // 正しく安全な早期解放には index 付き SetOperationResult 相当の改造か、
-        // 7z.dll 側パッチが必要。現在のワークロード規模 (数万エントリ) では Dispose
-        // 時一括解放でハンドル上限に余裕があるため、現状の設計で妥協している。
 
-        // FileCompressed イベントを発火する（成功・失敗問わず）
-        if (FireFileEvent(OnFileFinished, current, index))
+        if (current is not null && index != _countedIndex && !HasNoData(current))
+        {
+            _countedIndex = index;
+            _completedCount = Math.Min(TotalCount, _completedCount + 1);
+            Count = _completedCount;
+        }
+
+        if (Complete(index) && FireFileEvent(OnFileFinished, current, index))
             return (int)SevenZipCode.Cancel;
 
         if (code == SevenZipCode.Success) return Report(ProgressState.Success, current);
 
-        // 失敗は Exceptions へ積んでから Failed を報告する（ExtractCallback.SetOperationResult と同じ規約）。
-        // Report は Failed で Cancel=true を立て 7z.dll へ Cancel コードを返すため、積んでおかないと
-        // ThrowIfError が「純粋なユーザーキャンセル」と誤判定して OperationCanceledException を投げ、
-        // 失敗コードと対象エントリ名が失われる。
         var error = new SevenZipException(code);
-        // 入力 Stream の元例外が既に積まれている場合は汎用例外で覆い隠さない。
         if (!HasExceptions) PushException(error);
         return Report(error, current);
     }
 
-    /// <summary>
-    /// EnumProperties 7-zip 内部関数（未実装）。
-    /// </summary>
-    /// <returns>E_NOTIMPL (0x80004001)。</returns>
-    public long EnumProperties(IntPtr enumerator) => 0x80004001L; // E_NOTIMPL
+    #endregion
 
+    #region Methods
+
+    /// <summary>
+    /// 圧縮が失敗で終わった後、FileCompressed が未発火のエントリについて 1 回ずつ発火する。
+    /// </summary>
+    /// <remarks>
+    /// 元の失敗を隠さないように、ハンドラーの例外は積まない。
+    /// </remarks>
+    public void FinishPending()
+    {
+        int[] pending;
+        lock (_stateLock)
+        {
+            pending = [.. _pending];
+            _pending.Clear();
+        }
+
+        Action<ArchiveFileEventArgs> handler = e =>
+        {
+            try { OnFileFinished?.Invoke(e); }
+            catch (Exception ex) when (!IsFatalException(ex)) { }
+        };
+        foreach (var index in pending) FireFileEvent(handler, Current(index), index);
+    }
+
+    #endregion
+
+    #region ICryptoGetTextPassword
+
+    /// <summary>
+    /// 更新元アーカイブの再圧縮で使う読み取りパスワードを取得する。
+    /// </summary>
+    /// <param name="password">パスワード文字列。</param>
+    /// <returns>パスワードがない場合は E_NOTIMPL。</returns>
+    /// <remarks>
+    /// 暗号化されたソリッドブロックを組み直す場合に 7-Zip から呼ばれる。
+    /// <see cref="SourcePassword"/> がなければ <see cref="Password"/> を返す。
+    /// </remarks>
+    public int CryptoGetTextPassword(out string password)
+    {
+        password = SourcePassword.HasValue() ? SourcePassword : Password;
+        return password.HasValue() ? (int)SevenZipCode.Success : NotImplemented;
+    }
 
     #endregion
 
@@ -447,7 +436,6 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
     /// <returns>操作結果コード。</returns>
     public int CryptoGetTextPassword2(ref int enabled, out string password)
     {
-        // Password が設定されている場合は有効フラグを立てる
         enabled  = Password.HasValue() ? 1 : 0;
         password = Password;
         return (int)SevenZipCode.Success;
@@ -466,12 +454,6 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
     /// </param>
     protected override void Dispose(bool disposing)
     {
-        // finalizer 経路 (disposing == false) では他のマネージドオブジェクト
-        // (ストリーム) に触らない。各ストリームは自身の finalizer / SafeHandle が
-        // 回収する (ArchiveReader.Dispose の同ガード参照)。一時ディレクトリ削除は
-        // 純粋な OS 呼び出しなので finalizer 経路でも実行する。
-        // 共有可変状態は規約どおり _stateLock 配下でスナップショットを取ってから触る
-        // (_streams / _tempDir はコールバックスレッドを跨いで書かれるため)。
         ArchiveStreamReader[] streams;
         string tempDir;
         lock (_stateLock)
@@ -485,7 +467,6 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
         List<Exception> errors = null;
         if (disposing)
         {
-            // ここで一括解放する。詳細は SetOperationResult のコメントを参照。
             foreach (var stream in streams)
             {
                 try { stream.Dispose(); }
@@ -493,16 +474,16 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
             }
         }
 
-        // ロック中ファイルの一時コピーを削除する。
-        // finalizer 経路 (disposing == false) では上のストリーム解放を行わないため、
-        // 一時コピーのハンドルが開いたままで削除は失敗する (下の catch に落ちる)。
-        // この経路は Dispose 漏れ時のみで、両方の呼び出し元が後始末で必ず破棄する。
         if (disposing)
         {
             if (tempDir is not null && Directory.Exists(tempDir))
             {
                 try { Directory.Delete(tempDir, recursive: true); }
-                catch (Exception e) { (errors ??= []).Add(e); }
+                catch (Exception e)
+                {
+                    UndeletedDirectory = tempDir;
+                    (errors ??= []).Add(e);
+                }
             }
         }
         else
@@ -512,7 +493,7 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
                 if (tempDir is not null && Directory.Exists(tempDir))
                     Directory.Delete(tempDir, recursive: true);
             }
-            catch { /* finalizer から例外を漏らさない */ }
+            catch { }
         }
 
         if (errors is { Count: 1 }) ExceptionDispatchInfo.Capture(errors[0]).Throw();
@@ -529,30 +510,19 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
     /// </summary>
     private ArchiveStreamReader Open(Entity src)
     {
-        // ディレクトリまたは存在しないファイルはストリーム不要
         if (!src.Exists || src.IsDirectory) return null;
 
         Stream stream;
         try
         {
-            // まず通常モード（FileShare.Read）で開く。
-            // Add 時点の「再解析ポイントではない」というスナップショットは保存時には古い可能性がある
-            // (Add 後にファイルがシンボリックリンク等へ差し替えられると、通常オープンはリンクを
-            // 辿って追加元ツリー外のファイルを書庫へ取り込む)。開いた実体を検証してから使う。
-            stream = OpenVerified(src.FullName, null);
+            stream = InputFile.OpenVerified(src.FullName, null);
         }
         catch (IOException ex) when (FileSystemHelper.IsFileLocked(ex))
         {
-            // ロック中 → 一時コピーを作成してコピーを開く
             var tempPath = CopyLockedFile(src.FullName);
             stream = File.OpenRead(tempPath);
         }
 
-        // ストリームを開き、Dispose 時に解放できるようリストに登録する。
-        // GetStream 自体は 7-Zip が直列に呼ぶが、呼び出しスレッドはエントリごとに変わり、
-        // マルチスレッド圧縮 (ThreadCount > 1) では Dispose 等の他経路と同時に触られうる。
-        // 規約として _streams は _stateLock 配下でのみ読み書きする (無同期の List<T>.Add は
-        // 登録漏れで Dispose の一括解放から外れ、write ロックが GC まで残留しうる)。
         var dest = new ArchiveStreamReader(stream, dispose: true, ErrorHandler);
         lock (_stateLock) _streams.Add(dest);
         return dest;
@@ -564,12 +534,6 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
     /// </summary>
     private string CopyLockedFile(string sourcePath)
     {
-        // 一時ディレクトリを遅延作成（乱数名で衝突回避）。
-        // GetStream → Open → ここは 7-Zip が直列に呼ぶが、呼び出しスレッドは変わりうるため
-        // _tempDir は _stateLock 配下でのみ読み書きする (check-then-act をロックで囲む)。
-        // 仮に 2 経路が同時に別ディレクトリを作ると後勝ちで _tempDir が上書きされ、
-        // 先のディレクトリが Dispose の削除対象から漏れてロック中ファイルの平文コピーが
-        // %TEMP% に恒久残留する。
         string tempDir;
         lock (_stateLock)
         {
@@ -578,14 +542,9 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
                 var candidate = Path.Combine(Path.GetTempPath(), $"SevenZip_{Guid.NewGuid():N}");
                 Directory.CreateDirectory(candidate);
 
-                // RDS/Citrix 等の共有 %TEMP% 環境で攻撃者がシンボリックリンクを事前配置している
-                // 可能性を排除するため、作成したディレクトリが実ディレクトリであることを検証する。
-                // Directory.CreateDirectory は既存ディレクトリ (リパースポイント含む) でも例外を
-                // 投げないため、明示的に Attributes でチェックする必要がある。
                 var dirInfo = new DirectoryInfo(candidate);
                 if ((dirInfo.Attributes & FileAttributes.ReparsePoint) != 0)
                 {
-                    // 攻撃の可能性がある。_tempDir へは代入しないので次回は作り直しになる。
                     throw new IOException(
                         $"Refusing to use reparse point as temp directory: '{dirInfo.FullName}'. " +
                         $"This may indicate a symlink attack on the shared %TEMP% directory.");
@@ -596,14 +555,11 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
             tempDir = _tempDir;
         }
 
-        // GUID プレフィックスで同名ファイルの衝突を防止
-        var tempFileName = $"{Guid.NewGuid():N}_{Path.GetFileName(sourcePath)}";
+        var tempFileName = InputFile.ToTempName(Path.GetFileName(sourcePath));
         var tempPath = Path.Combine(tempDir, tempFileName);
 
-        // 共通の 1MB バッファで write syscall 回数を削減
         const int bufferSize = FileSystemHelper.DefaultBufferSize;
-        // ロック中ファイルのコピー元も通常経路と同じく再解析ポイント経由でないことを検証する。
-        using var src = OpenVerified(sourcePath, FileShare.ReadWrite | FileShare.Delete);
+        using var src = InputFile.OpenVerified(sourcePath, FileShare.ReadWrite | FileShare.Delete);
         using var dst = new FileStream(tempPath, FileMode.Create, FileAccess.Write,
             FileShare.None, bufferSize: bufferSize);
 
@@ -612,7 +568,6 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
         {
             dst.SetLength(srcLength);
             src.CopyTo(dst, bufferSize);
-            // ソースが縮小した場合に末尾ゼロ埋めを除去
             if (dst.Position != srcLength)
                 dst.SetLength(dst.Position);
         }
@@ -660,102 +615,6 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
     }
 
     /// <summary>
-    /// 入力ファイルを開き、パスの実体 (再解析ポイントを辿らない) と同じファイルであることを検証する。
-    /// </summary>
-    /// <param name="path">開くファイルのパス。</param>
-    /// <param name="share">共有モード。null の場合は <see cref="Io.Open(string)"/> の既定 (FileShare.Read)。</param>
-    /// <returns>検証済みの読み取りストリーム。</returns>
-    /// <exception cref="IOException">
-    /// パスが再解析ポイント・ディレクトリになっている、または開いたファイルがパスの実体と異なる場合。
-    /// </exception>
-    /// <remarks>
-    /// <para>
-    /// 開く処理自体は <see cref="Io"/> 抽象を通し (テストの I/O 差し替えと共有違反判定を維持)、
-    /// その後 <c>FILE_FLAG_OPEN_REPARSE_POINT</c> でパスの末端そのものを開いて
-    /// (1) 再解析ポイント・ディレクトリでないこと、(2) ボリュームシリアル番号とファイル ID が
-    /// 開いたストリームと一致すること、を確認する。(2) により「開いた時点はリンクで、検査時点で
-    /// 実ファイルへ戻された」といった差し替え競合も検出できる。
-    /// </para>
-    /// <para>
-    /// 検出は保存の失敗として扱う (呼び出し元の Run が Exceptions に積む)。
-    /// <see cref="CompressionOption.SkipInaccessibleFiles"/> は Add 時点の設定であり、
-    /// 保存中の検出を黙示スキップへ変換しない。
-    /// </para>
-    /// <para>
-    /// 制約: 検証対象はパスの末端要素だけで、途中のディレクトリがジャンクションへ
-    /// 差し替えられた場合は検出しない (Add のルートを保持していないため、
-    /// どこまでが追加元ツリーかを判定できない)。
-    /// </para>
-    /// </remarks>
-    private static FileStream OpenVerified(string path, FileShare? share)
-    {
-        var stream = share is { } s ? Io.Open(path, s) : Io.Open(path);
-        try
-        {
-            ThrowIfRedirected(stream, path);
-            return stream;
-        }
-        catch
-        {
-            stream.Dispose();
-            throw;
-        }
-    }
-
-    /// <summary>
-    /// 開いたストリームが、パスの末端 (再解析ポイントを辿らない) と同一の通常ファイルかを検証する。
-    /// </summary>
-    private static void ThrowIfRedirected(FileStream stream, string path)
-    {
-        var full = Path.GetFullPath(path);
-        using var probe = Kernel32.NativeMethods.CreateFile(
-            FileSystemHelper.ToExtendedPath(full),
-            FileReadAttributes,
-            FileShareAll,
-            IntPtr.Zero,
-            OpenExisting,
-            // OPEN_REPARSE_POINT: リンクを辿らずリンク自体を開く。
-            // BACKUP_SEMANTICS: ディレクトリ (ジャンクションを含む) に差し替えられていても開けるようにする。
-            FileFlagOpenReparsePoint | FileFlagBackupSemantics,
-            IntPtr.Zero);
-        if (probe.IsInvalid)
-        {
-            var error = Marshal.GetLastPInvokeError();
-            throw new IOException($"Failed to verify the file to archive: '{full}'.",
-                HResultFromWin32(error));
-        }
-
-        if (!Native.GetFileInformationByHandle(probe, out var expected))
-            throw new IOException($"Failed to query the file to archive: '{full}'.",
-                HResultFromWin32(Marshal.GetLastPInvokeError()));
-
-        var attributes = (FileAttributes)expected.FileAttributes;
-        if ((attributes & FileAttributes.ReparsePoint) != 0)
-            throw new IOException($"Refusing to archive reparse point: '{full}'.");
-        if ((attributes & FileAttributes.Directory) != 0)
-            throw new IOException($"Refusing to archive '{full}' because it was replaced by a directory after it was added.");
-
-        if (!Native.GetFileInformationByHandle(stream.SafeFileHandle, out var actual))
-            throw new IOException($"Failed to query the opened file: '{full}'.",
-                HResultFromWin32(Marshal.GetLastPInvokeError()));
-
-        if (expected.VolumeSerialNumber != actual.VolumeSerialNumber ||
-            expected.FileIndexHigh      != actual.FileIndexHigh ||
-            expected.FileIndexLow       != actual.FileIndexLow)
-        {
-            throw new IOException(
-                $"Refusing to archive '{full}' because the opened file is not the file at that path " +
-                "(it may have been replaced by a link after it was added).");
-        }
-    }
-
-    /// <summary>
-    /// Win32 エラーコードを HRESULT に変換する (FileSystemHelper.IsFileLocked の判定と揃える)。
-    /// </summary>
-    private static int HResultFromWin32(int error) =>
-        error <= 0 ? unchecked((int)0x80004005) : unchecked((int)(0x80070000u | (uint)(error & 0xFFFF)));
-
-    /// <summary>
     /// 最後に開いた (GetStream した) エンティティを返す。
     /// </summary>
     /// <remarks>
@@ -788,9 +647,7 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
     /// </remarks>
     private int ResolveItemIndex(uint index)
     {
-        // 新規作成モード: コールバックインデックスと _items インデックスは同一
         if (_plan is null) return (int)index;
-        // 更新モード: プランのエントリから _items インデックスを取得する（保持は -1）
         return _plan.Entries[index].NewItemIndex;
     }
 
@@ -804,91 +661,44 @@ internal sealed partial class UpdateCallback : CallbackBase, IArchiveUpdateCallb
         var i = (int)index;
         if (_processedItemIndex != i)
         {
-            // 新しいアイテムに移ったので処理済みカウントを更新する
             _processedItemIndex = i;
-            Count = i + 1;
+            if (!_opened) Count = i + 1;
             return true;
         }
         return false;
     }
 
     /// <summary>
-    /// 入力ファイルの同一性検証に使う Win32 API。
+    /// 指定したエントリを FileCompressed の発火待ちから外す。待っていた場合は true。
     /// </summary>
-    /// <remarks>
-    /// CreateFile は共有の <see cref="Kernel32.NativeMethods.CreateFile"/> を使い、ここでは
-    /// ファイル ID 取得 (GetFileInformationByHandle) だけを宣言する。
-    /// </remarks>
-    private static partial class Native
+    private bool Complete(int index)
     {
-        /// <summary>BY_HANDLE_FILE_INFORMATION 構造体。</summary>
-        [StructLayout(LayoutKind.Sequential)]
-        internal struct ByHandleFileInformation
-        {
-            public uint FileAttributes;
-            public uint CreationTimeLow;
-            public uint CreationTimeHigh;
-            public uint LastAccessTimeLow;
-            public uint LastAccessTimeHigh;
-            public uint LastWriteTimeLow;
-            public uint LastWriteTimeHigh;
-            public uint VolumeSerialNumber;
-            public uint FileSizeHigh;
-            public uint FileSizeLow;
-            public uint NumberOfLinks;
-            public uint FileIndexHigh;
-            public uint FileIndexLow;
-        }
-
-        /// <summary>
-        /// 開いたハンドルの属性・ボリュームシリアル番号・ファイル ID を取得する。
-        /// </summary>
-        [LibraryImport("kernel32.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        internal static partial bool GetFileInformationByHandle(
-            Microsoft.Win32.SafeHandles.SafeFileHandle file,
-            out ByHandleFileInformation information);
+        lock (_stateLock) return _pending.Remove(index);
     }
+
+    /// <summary>
+    /// 7-Zip が圧縮対象のデータを持たないものとして扱うアイテムかどうかを返す。
+    /// </summary>
+    private static bool HasNoData(RawEntity src) => src.IsDirectory || src.Length == 0;
 
     #endregion
 
     #region Fields
-    // 入力ファイル検証用の CreateFile 引数 (FILE_READ_ATTRIBUTES は共有モードの衝突判定を受けない)
-    private const uint FileReadAttributes       = 0x00000080;
-    private const uint FileShareAll             = 0x00000001 | 0x00000002 | 0x00000004;
-    private const uint OpenExisting             = 3;
-    private const uint FileFlagOpenReparsePoint = 0x00200000;
-    private const uint FileFlagBackupSemantics  = 0x02000000;
-
-    // 開いた読み取りストリームのリスト（Dispose 時に全て解放する）
+    private const int NotImplemented = unchecked((int)0x80004001);
+    private long _completedCount;
+    private readonly HashSet<int> _pending = [];
+    private int _countedIndex = -1;
+    private bool _opened;
     private readonly List<ArchiveStreamReader> _streams = [];
 
-    // 新規/置換アイテムのリスト（_plan が null の場合は全アイテム、非 null の場合は新規/置換のみ）
     private readonly IList<RawEntity> _items;
-    // 更新プラン（null = 新規作成モード、非 null = 更新モード）
     private readonly UpdatePlan _plan;
-    // 最後に GetStream したアイテムを指す _items インデックス（未処理・保持アイテムは -1）。
-    // 7-Zip は GetStream / SetOperationResult を全形式で直列に呼ぶ (GetStream(k) →
-    // SetOperationResult(k) → GetStream(k+1)) が、呼び出しスレッドは対にならない
-    // (7z の LZMA2 ブロック MT では k の終了が k+1 を開くスレッドから届く)。
-    // ThreadLocal にするとスレッドを跨いで届く SetOperationResult がエントリを取り違える
-    // (Target=null や数件前のファイル) ため、インスタンスで 1 つだけ保持する。
-    // 並行に呼ばれる SetCompleted からも読むので Volatile で読み書きする。
     private int _openedIndex = -1;
-    // ロック中ファイルの一時コピー先ディレクトリ（遅延作成、Dispose 時に削除）
     private string _tempDir;
-    // 最後に処理したコールバックインデックス（UpdateItemProgress の重複検出用）
     private int _processedItemIndex = -1;
-    // SetCompleted で受領した completeValue の単調最大値（グローバル累積の絶対進捗位置）
     private long _maxCompletedBytes;
-    // SetCompleted の並行呼び出し (ZIP Ultra 等のマルチスレッド圧縮) で _maxCompletedBytes を
-    // 保護するロック
     private readonly Lock _completedLock = new();
-    // コールバックスレッドを跨いで触られる共有可変状態 (_streams / _tempDir) を保護するロック
-    // (GetStream 自体は直列だが呼び出しスレッドはエントリごとに変わる)
     private readonly Lock _stateLock = new();
-    // 最後に進捗を報告した TickCount64（スロットリング用）
     private long _lastReportedTicks;
-    // 進捗報告の最小間隔は CallbackBase.ReportIntervalMs に集約
     #endregion
 }

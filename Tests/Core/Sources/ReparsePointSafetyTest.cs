@@ -200,6 +200,89 @@ internal class ReparsePointSafetyTest : FileFixture
         Assert.That(File.ReadAllText(target), Is.EqualTo("target"));
     }
 
+    /// <summary>OpenDirectory のハンドルを保持している間は、そのディレクトリを改名できない。</summary>
+    [Test]
+    public void ALockedDirectory_CannotBeRenamed()
+    {
+        var name = nameof(ALockedDirectory_CannotBeRenamed);
+        var folder = Get(name, "locked");
+        Directory.CreateDirectory(folder);
+
+        using var handle = FileSystemHelper.OpenDirectory(folder);
+
+        Assert.Throws<IOException>(() => Directory.Move(folder, Get(name, "moved")));
+    }
+
+    /// <summary>OpenDirectory のハンドルを保持している間は、そのディレクトリを削除できない。</summary>
+    [Test]
+    public void ALockedDirectory_CannotBeDeleted()
+    {
+        var folder = Get(nameof(ALockedDirectory_CannotBeDeleted), "locked");
+        Directory.CreateDirectory(folder);
+
+        using var handle = FileSystemHelper.OpenDirectory(folder);
+
+        Assert.Throws<IOException>(() => Directory.Delete(folder));
+    }
+
+    /// <summary>属性設定の処理中は、対象のファイルを改名できない。</summary>
+    [Test]
+    public void AnAttributeTarget_CannotBeRenamedWhileApplying()
+    {
+        var name = nameof(AnAttributeTarget_CannotBeRenamedWhileApplying);
+        var root = Get(name, "root");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "a.txt"), "a");
+
+        FileSystemHelper.ApplyExtractionAttributes(root, "a.txt",
+            path => Assert.Throws<IOException>(() => File.Move(path, path + ".moved")));
+    }
+
+    /// <summary>読み取りが拒否されている対象でも、属性設定は失敗しない。</summary>
+    [Test]
+    public void AnUnreadableAttributeTarget_IsStillProcessed()
+    {
+        var name = nameof(AnUnreadableAttributeTarget_IsStillProcessed);
+        var root = Get(name, "root");
+        Directory.CreateDirectory(root);
+        var file = new FileInfo(Path.Combine(root, "a.txt"));
+        File.WriteAllText(file.FullName, "a");
+        var rule = new System.Security.AccessControl.FileSystemAccessRule(
+            System.Security.Principal.WindowsIdentity.GetCurrent().User,
+            System.Security.AccessControl.FileSystemRights.ReadData,
+            System.Security.AccessControl.AccessControlType.Deny);
+        var security = file.GetAccessControl();
+        security.AddAccessRule(rule);
+        file.SetAccessControl(security);
+        var called = false;
+
+        try { FileSystemHelper.ApplyExtractionAttributes(root, "a.txt", _ => called = true); }
+        finally
+        {
+            security.RemoveAccessRule(rule);
+            file.SetAccessControl(security);
+        }
+
+        Assert.That(called, Is.True);
+    }
+
+    /// <summary>他で排他的に開かれている対象でも、属性設定は失敗しない。</summary>
+    [Test]
+    public void AnAttributeTargetOpenedExclusively_IsStillProcessed()
+    {
+        var name = nameof(AnAttributeTargetOpenedExclusively_IsStillProcessed);
+        var root = Get(name, "root");
+        Directory.CreateDirectory(root);
+        var file = Path.Combine(root, "a.txt");
+        File.WriteAllText(file, "a");
+        var called = false;
+
+        using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            FileSystemHelper.ApplyExtractionAttributes(root, "a.txt", _ => called = true);
+
+        Assert.That(called, Is.True);
+    }
+
     #endregion
 
     #region Helpers

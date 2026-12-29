@@ -198,9 +198,223 @@ internal class IoMoveTest : FileFixture
             Is.EqualTo(new[] { dest, src }.OrderBy(e => e)));
     }
 
+    /// <summary>付加後に 255 文字を超える宛先名でも上書きでき、退避名は 255 文字以内になる。</summary>
+    [TestCase("")]
+    [TestCase("\U0001F600")]
+    public void ALongDestinationName_IsReplacedWithATruncatedBackupName(string middle)
+    {
+        var root = Get(nameof(ALongDestinationName_IsReplacedWithATruncatedBackupName), $"{middle.Length}");
+        var src  = Path.Combine(root, "src.txt");
+        var dest = Path.Combine(root, new string('a', 216) + middle + ".txt");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(src, "source");
+        File.WriteAllText(dest, "destination");
+        var controller = new RecordingIoController();
+        Io.Configure(controller);
+
+        Io.Move(src, dest, true);
+
+        var backup = Path.GetFileName(controller.Moves[0].Destination);
+        Assert.That(File.ReadAllText(dest), Is.EqualTo("source"));
+        Assert.That(backup.Length, Is.LessThanOrEqualTo(255));
+        Assert.That(backup.Where((c, i) => char.IsHighSurrogate(c) && !char.IsLowSurrogate(backup[i + 1])), Is.Empty);
+    }
+
+    #endregion
+
+    #region Folder destinations
+
+    /// <summary>移動元そのもの、またはその配下へのフォルダー移動は、何も変えずに拒否する。</summary>
+    [TestCase("src")]
+    [TestCase("SRC\\")]
+    [TestCase("src\\.")]
+    public void AFolderMovedOntoItself_IsRejected(string relative)
+    {
+        var root = Get(nameof(AFolderMovedOntoItself_IsRejected), $"{relative.Length}");
+        var src  = Path.Combine(root, "src");
+        Directory.CreateDirectory(src);
+
+        Assert.Throws<IOException>(() => Io.Move(src, Path.Combine(root, relative), false));
+
+        Assert.That(Directory.Exists(src), Is.True);
+    }
+
+    /// <summary>移動元の配下へのフォルダーの移動とコピーは、宛先を作らずに拒否する。</summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public void AFolderTransferredIntoItself_IsRejected(bool move)
+    {
+        var root = Get(nameof(AFolderTransferredIntoItself_IsRejected), $"{move}");
+        var src  = Path.Combine(root, "src");
+        var dest = Path.Combine(src, new string('d', 200));
+        Directory.CreateDirectory(src);
+        File.WriteAllText(Path.Combine(src, "file.txt"), "source");
+
+        Assert.Throws<IOException>(() => Transfer(move, src, dest));
+
+        Assert.That(Directory.GetDirectories(src), Is.Empty);
+        Assert.That(File.ReadAllText(Path.Combine(src, "file.txt")), Is.EqualTo("source"));
+    }
+
+    /// <summary>既存ファイルを宛先にしたフォルダーの移動とコピーは、両方を残して拒否する。</summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public void AFolderTransferredOntoAFile_IsRejected(bool move)
+    {
+        var root = Get(nameof(AFolderTransferredOntoAFile_IsRejected), $"{move}");
+        var src  = Path.Combine(root, "src");
+        var dest = Path.Combine(root, "dest.txt");
+        Directory.CreateDirectory(src);
+        File.WriteAllText(dest, "destination");
+
+        Assert.Throws<IOException>(() => Transfer(move, src, dest));
+
+        Assert.That(Directory.Exists(src), Is.True);
+        Assert.That(File.ReadAllText(dest), Is.EqualTo("destination"));
+    }
+
+    /// <summary>移動元のサブフォルダーと同名のファイルが宛先にあれば、そのサブフォルダーを消さずに拒否する。</summary>
+    [Test]
+    public void ASubfolderCollidingWithAFile_IsKept()
+    {
+        var root = Get(nameof(ASubfolderCollidingWithAFile_IsKept));
+        var sub  = Path.Combine(root, "src", "sub");
+        var file = Path.Combine(root, "dest", "sub");
+        Directory.CreateDirectory(sub);
+        Directory.CreateDirectory(Path.Combine(root, "dest"));
+        File.WriteAllText(file, "destination");
+
+        Assert.Throws<IOException>(() => Io.Move(Path.Combine(root, "src"), Path.Combine(root, "dest"), true));
+
+        Assert.That(Directory.Exists(sub), Is.True);
+        Assert.That(File.ReadAllText(file), Is.EqualTo("destination"));
+    }
+
+    /// <summary>名前が移動元で始まるだけの兄弟フォルダーへは移動できる。</summary>
+    [Test]
+    public void AFolderMovedToASiblingWithTheSamePrefix_IsMoved()
+    {
+        var root = Get(nameof(AFolderMovedToASiblingWithTheSamePrefix_IsMoved));
+        var src  = Path.Combine(root, "dir");
+        var dest = Path.Combine(root, "dir2");
+        Directory.CreateDirectory(src);
+        File.WriteAllText(Path.Combine(src, "file.txt"), "source");
+
+        Io.Move(src, dest, false);
+
+        Assert.That(File.ReadAllText(Path.Combine(dest, "file.txt")), Is.EqualTo("source"));
+        Assert.That(Directory.Exists(src), Is.False);
+    }
+
+    /// <summary>移動中に移動元へ追加されたファイルは、削除せずに例外にする。</summary>
+    [Test]
+    public void AFileAddedToTheSourceDuringAMove_IsKept()
+    {
+        var root = Get(nameof(AFileAddedToTheSourceDuringAMove_IsKept));
+        var src  = Path.Combine(root, "src");
+        var late = Path.Combine(src, "late.txt");
+        Directory.CreateDirectory(src);
+        File.SetAttributes(src, FileAttributes.Directory | FileAttributes.Hidden | FileAttributes.ReadOnly);
+        var before = File.GetAttributes(src);
+        Io.Configure(new LateFileController(late));
+
+        Assert.Throws<IOException>(() => Io.Move(src, Path.Combine(root, "dest"), false));
+
+        Assert.That(File.ReadAllText(late), Is.EqualTo("late"));
+        Assert.That(File.GetAttributes(src), Is.EqualTo(before));
+    }
+
+    /// <summary>junction 経由で移動元自身を指す移動は拒否し、中身を残す。</summary>
+    [Test]
+    public void AFolderMovedOntoItselfThroughAJunction_IsRejected()
+    {
+        var name = nameof(AFolderMovedOntoItselfThroughAJunction_IsRejected);
+        var (src, link) = CreateLinkedFolder(name);
+
+        try
+        {
+            Assert.Throws<IOException>(() => Io.Move(src, link, false));
+            Assert.That(Directory.Exists(src), Is.True);
+        }
+        finally { ReparsePointSafetyTest.DeleteJunction(link); }
+    }
+
+    /// <summary>junction 経由で移動元の配下を指す移動とコピーは、何も変えずに拒否する。</summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public void AFolderTransferredIntoItselfThroughAJunction_IsRejected(bool move)
+    {
+        var name = nameof(AFolderTransferredIntoItselfThroughAJunction_IsRejected);
+        var (src, link) = CreateLinkedFolder($"{name}{move}");
+        var file = Path.Combine(src, "file.txt");
+        File.WriteAllText(file, "source");
+
+        try
+        {
+            Assert.Throws<IOException>(() => Transfer(move, src, Path.Combine(link, new string('d', 100))));
+            Assert.That(Directory.GetDirectories(src), Is.Empty);
+            Assert.That(File.ReadAllText(file), Is.EqualTo("source"));
+        }
+        finally { ReparsePointSafetyTest.DeleteJunction(link); }
+    }
+
+    /// <summary>拡張長パス表記で移動元自身を指す移動は拒否する。</summary>
+    [Test]
+    public void AFolderMovedOntoItsExtendedLengthPath_IsRejected()
+    {
+        var src = Get(nameof(AFolderMovedOntoItsExtendedLengthPath_IsRejected));
+        Directory.CreateDirectory(src);
+
+        Assert.Throws<IOException>(() => Io.Move(src, @"\\?\" + Path.GetFullPath(src), false));
+
+        Assert.That(Directory.Exists(src), Is.True);
+    }
+
+    /// <summary>移動元が junction の場合は、宛先がリンク先の配下でも、従来どおり再解析ポイントとして拒否する。</summary>
+    [Test]
+    public void AJunctionSource_IsStillRejectedAsAReparsePoint()
+    {
+        var (target, link) = CreateLinkedFolder(nameof(AJunctionSource_IsStillRejectedAsAReparsePoint));
+
+        try
+        {
+            var ex = Assert.Throws<IOException>(() => Io.Copy(link, Path.Combine(target, "sub"), false));
+            Assert.That(ex.Message, Does.StartWith("Refusing to copy reparse point"));
+        }
+        finally { ReparsePointSafetyTest.DeleteJunction(link); }
+    }
+
     #endregion
 
     #region Helpers
+
+    private (string Src, string Link) CreateLinkedFolder(string name)
+    {
+        var root = Get(name);
+        var src  = Path.Combine(root, "real");
+        var link = Path.Combine(root, "link");
+        Directory.CreateDirectory(src);
+        ReparsePointSafetyTest.CreateJunction(link, src);
+        return (src, link);
+    }
+
+    private static void Transfer(bool move, string src, string dest)
+    {
+        if (move) Io.Move(src, dest, true);
+        else Io.Copy(src, dest, true);
+    }
+
+    private sealed class LateFileController(string late) : IoController
+    {
+        private bool _added;
+
+        public override IEnumerable<string> GetDirectories(string path, string pattern, SearchOption option)
+        {
+            if (!_added) File.WriteAllText(late, "late");
+            _added = true;
+            return base.GetDirectories(path, pattern, option);
+        }
+    }
 
     private (string Src, string Dest) CreateFiles(string name)
     {

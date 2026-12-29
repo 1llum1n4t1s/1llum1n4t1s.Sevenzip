@@ -23,7 +23,6 @@ using System.IO;
 using System.Linq;
 namespace Cube.FileSystem.SevenZip.Tests;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ArchiveWriterExTest
 ///
@@ -31,13 +30,11 @@ namespace Cube.FileSystem.SevenZip.Tests;
 /// Provides additional tests for the ArchiveWriter class.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [TestFixture]
 internal class ArchiveWriterExTest : FileFixture
 {
     #region Tests
 
-    /* --------------------------------------------------------------------- */
     ///
     /// TestHierarchicalDirectory
     ///
@@ -45,7 +42,6 @@ internal class ArchiveWriterExTest : FileFixture
     /// Tests to compress files and hierarchical directories.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void TestHierarchicalDirectory()
     {
@@ -74,7 +70,6 @@ internal class ArchiveWriterExTest : FileFixture
         Assert.That(dest.Items.Select(e => e.FullName), Is.EqualTo(expected));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// WithCjk
     ///
@@ -82,7 +77,6 @@ internal class ArchiveWriterExTest : FileFixture
     /// Tests to compress a file containing a CJK filename.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [TestCase(CodePage.Utf8)]
     [TestCase(CodePage.Japanese)]
     public void WithCjk(CodePage cp)
@@ -100,13 +94,11 @@ internal class ArchiveWriterExTest : FileFixture
             obj.Save(dest);
         }
 
-        // 非 ASCII 名は読み取り側にも同じ CodePage を明示する (CI は ja-JP ではない)
         using var reader = new ArchiveReader(dest, new ArchiveOption { CodePage = cp });
         Assert.That(reader.Items.Select(e => $"{e.FullName}:{e.Length}"),
             Is.EqualTo(new[] { "日本語のファイル名.txt:13" }));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// WithFilter
     ///
@@ -114,7 +106,6 @@ internal class ArchiveWriterExTest : FileFixture
     /// Tests to create an archive with filter values.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [TestCase(true, new[]
     {
         "Sample.txt",
@@ -156,7 +147,6 @@ internal class ArchiveWriterExTest : FileFixture
         Assert.That(reader.Items.Select(e => e.FullName), Is.EqualTo(expected));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Add_NotFound
     ///
@@ -164,7 +154,6 @@ internal class ArchiveWriterExTest : FileFixture
     /// Tests the Add method with an inexistent file.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Add_NotFound() => Assert.That(() =>
     {
@@ -172,7 +161,6 @@ internal class ArchiveWriterExTest : FileFixture
         obj.Add(GetSource("NotFound.txt"));
     }, Throws.TypeOf<FileNotFoundException>());
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Add_FileShareNone_ThrowsAccessException
     ///
@@ -182,7 +170,6 @@ internal class ArchiveWriterExTest : FileFixture
     /// <see cref="AccessException"/> が投げられる (後方互換挙動)。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Add_FileShareNone_ThrowsAccessException()
     {
@@ -197,7 +184,6 @@ internal class ArchiveWriterExTest : FileFixture
         }, Throws.TypeOf<AccessException>());
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Add_SkipInaccessibleFiles_SkipsAndFiresEvent
     ///
@@ -208,7 +194,6 @@ internal class ArchiveWriterExTest : FileFixture
     /// アーカイブに収まる。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Add_SkipInaccessibleFiles_SkipsAndFiresEvent()
     {
@@ -240,7 +225,6 @@ internal class ArchiveWriterExTest : FileFixture
         Assert.That(reader.Items[0].FullName, Is.EqualTo("readable.txt"));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Add_WithAName_StoresTheEntryUnderTheName
     ///
@@ -248,7 +232,6 @@ internal class ArchiveWriterExTest : FileFixture
     /// Add(src, name) が、指定した名前でエントリを格納することを確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Add_WithAName_StoresTheEntryUnderTheName()
     {
@@ -257,7 +240,6 @@ internal class ArchiveWriterExTest : FileFixture
         Assert.That(Entries(dest), Is.EqualTo(new[] { "renamed.txt:13" }));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Add_WithAParentDirectoryName_StoresTheEntryWithoutTheParent
     ///
@@ -266,7 +248,6 @@ internal class ArchiveWriterExTest : FileFixture
     /// ことを確認する (Zip Slip の生成側対策)。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Add_WithAParentDirectoryName_StoresTheEntryWithoutTheParent()
     {
@@ -275,7 +256,6 @@ internal class ArchiveWriterExTest : FileFixture
         Assert.That(Entries(dest), Is.EqualTo(new[] { "evil.txt:13" }));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Add_WithAnEmptyNameAfterSanitizing_ThrowsArgumentException
     ///
@@ -284,7 +264,6 @@ internal class ArchiveWriterExTest : FileFixture
     /// 確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Add_WithAnEmptyNameAfterSanitizing_ThrowsArgumentException()
     {
@@ -294,7 +273,6 @@ internal class ArchiveWriterExTest : FileFixture
             Throws.TypeOf<ArgumentException>().With.Property(nameof(ArgumentException.ParamName)).EqualTo("name"));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Add_WithANullName_ThrowsArgumentNullException
     ///
@@ -302,7 +280,6 @@ internal class ArchiveWriterExTest : FileFixture
     /// null の名前が ArgumentNullException (name) で拒否されることを確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Add_WithANullName_ThrowsArgumentNullException()
     {
@@ -312,7 +289,6 @@ internal class ArchiveWriterExTest : FileFixture
             Throws.TypeOf<ArgumentNullException>().With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("name"));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Add_AStreamWithAnEmptyName_ThrowsArgumentException
     ///
@@ -321,7 +297,6 @@ internal class ArchiveWriterExTest : FileFixture
     /// 確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Add_AStreamWithAnEmptyName_ThrowsArgumentException()
     {
@@ -332,7 +307,6 @@ internal class ArchiveWriterExTest : FileFixture
             Throws.TypeOf<ArgumentException>().With.Property(nameof(ArgumentException.ParamName)).EqualTo("name"));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Add_ANullStream_ThrowsArgumentNullException
     ///
@@ -341,7 +315,6 @@ internal class ArchiveWriterExTest : FileFixture
     /// 確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Add_ANullStream_ThrowsArgumentNullException()
     {
@@ -351,7 +324,6 @@ internal class ArchiveWriterExTest : FileFixture
             Throws.TypeOf<ArgumentNullException>().With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("src"));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Add_AfterDispose_ThrowsObjectDisposedException
     ///
@@ -360,7 +332,6 @@ internal class ArchiveWriterExTest : FileFixture
     /// ことを確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Add_AfterDispose_ThrowsObjectDisposedException()
     {
@@ -370,7 +341,6 @@ internal class ArchiveWriterExTest : FileFixture
         Assert.That(() => obj.Add(GetSource("Sample.txt")), Throws.TypeOf<ObjectDisposedException>());
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Save_AfterDispose_ThrowsObjectDisposedException
     ///
@@ -379,7 +349,6 @@ internal class ArchiveWriterExTest : FileFixture
     /// ことを確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Save_AfterDispose_ThrowsObjectDisposedException()
     {
@@ -390,7 +359,6 @@ internal class ArchiveWriterExTest : FileFixture
             Throws.TypeOf<ObjectDisposedException>());
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Dispose_Twice_DoesNotThrow
     ///
@@ -398,7 +366,6 @@ internal class ArchiveWriterExTest : FileFixture
     /// Dispose を 2 回呼んでも例外にならないことを確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Dispose_Twice_DoesNotThrow()
     {
@@ -408,7 +375,6 @@ internal class ArchiveWriterExTest : FileFixture
         Assert.That(obj.Dispose, Throws.Nothing);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Dispose_AfterAddingAStream_RemovesTheTemporaryDirectory
     ///
@@ -417,7 +383,6 @@ internal class ArchiveWriterExTest : FileFixture
     /// 確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Dispose_AfterAddingAStream_RemovesTheTemporaryDirectory()
     {
@@ -425,14 +390,13 @@ internal class ArchiveWriterExTest : FileFixture
         var obj    = new ArchiveWriter(Format.Zip);
         obj.Add(new MemoryStream([1, 2, 3]), "a.bin");
         var created = Directory.GetDirectories(Path.GetTempPath(), "SevenZipStream_*").Except(before).ToList();
-        Assume.That(created, Has.Count.EqualTo(1));
+        Assert.That(created, Has.Count.EqualTo(1));
 
         obj.Dispose();
 
         Assert.That(Directory.Exists(created[0]), Is.False);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Add_AFilterThatThrowsOnAChild_LeavesNoPartialTree
     ///
@@ -442,7 +406,6 @@ internal class ArchiveWriterExTest : FileFixture
     /// ことを確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Add_AFilterThatThrowsOnAChild_LeavesNoPartialTree()
     {
@@ -462,7 +425,6 @@ internal class ArchiveWriterExTest : FileFixture
         Assert.That(Entries(dest), Is.EqualTo(new[] { "Sample.txt:13" }));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Save_WithoutEmptyDirectories_KeepsOnlyDirectoriesWithFiles
     ///
@@ -472,7 +434,6 @@ internal class ArchiveWriterExTest : FileFixture
     /// ファイルへ至る祖先ディレクトリが残ることを確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Save_WithoutEmptyDirectories_KeepsOnlyDirectoriesWithFiles()
     {
@@ -502,7 +463,6 @@ internal class ArchiveWriterExTest : FileFixture
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Create
     ///
@@ -510,7 +470,6 @@ internal class ArchiveWriterExTest : FileFixture
     /// Sample.txt を指定した名前で追加した ZIP を作成する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private string Create(string prefix, string name)
     {
         var dest = Get($"{prefix}.zip");
@@ -520,7 +479,6 @@ internal class ArchiveWriterExTest : FileFixture
         return dest;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Entries
     ///
@@ -528,7 +486,6 @@ internal class ArchiveWriterExTest : FileFixture
     /// 書庫のエントリを「名前:サイズ」(ディレクトリは「名前 (dir)」) の一覧にする。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static IList<string> Entries(string src)
     {
         using var reader = new ArchiveReader(src);

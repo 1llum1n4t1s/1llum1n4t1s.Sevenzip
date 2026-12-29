@@ -20,7 +20,9 @@ using NUnit.Framework;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 namespace Cube.FileSystem.SevenZip.Tests;
 
@@ -32,6 +34,33 @@ namespace Cube.FileSystem.SevenZip.Tests;
 [TestFixture]
 internal class WriterRegressionTest : FileFixture
 {
+    #region 同じ名前の複数回の Add
+
+    /// <summary>同じ名前を 2 回 Add して更新すると、既存の有無によらず最後の内容の 1 件だけになる。</summary>
+    [TestCase("a.txt")]
+    [TestCase("new.txt")]
+    public void Update_WithTheSameNameAddedTwice_KeepsOnlyTheLast(string name)
+    {
+        var dir = Get(nameof(Update_WithTheSameNameAddedTwice_KeepsOnlyTheLast), name);
+        var archive = CreateTwoEntryZip(dir);
+        var first = Path.Combine(dir, "first.txt");
+        var last = Path.Combine(dir, "last.txt");
+        File.WriteAllText(first, "FIRST");
+        File.WriteAllText(last, "LAST");
+        var dest = Path.Combine(dir, "updated.zip");
+
+        using (var writer = new ArchiveWriter(Format.Zip))
+        {
+            writer.Add(first, name);
+            writer.Add(last, name);
+            writer.Update(archive, dest);
+        }
+
+        Assert.That(ReadAll(dest)[name], Is.EqualTo("LAST"));
+    }
+
+    #endregion
+
     #region Save(Stream) / Update(Stream) の入力検証
 
     /// <summary>Save(Stream) は Tar と Password の組み合わせを InvalidOperationException で拒否する。</summary>
@@ -1120,7 +1149,6 @@ internal class WriterRegressionTest : FileFixture
         Directory.CreateDirectory(sub);
         File.WriteAllText(Path.Combine(sub, "inner.txt"), "inner");
         File.WriteAllText(file, "file");
-        // ZIP の DOS 時刻は 2 秒単位なので偶数秒にする
         File.SetLastWriteTime(file, new DateTime(2020, 1, 2, 3, 4, 6));
         File.SetAttributes(file, FileAttributes.Hidden | FileAttributes.Archive);
         Directory.SetLastWriteTime(sub, new DateTime(2019, 5, 6, 7, 8, 10));
@@ -1320,7 +1348,412 @@ internal class WriterRegressionTest : FileFixture
 
     #endregion
 
+    #region 保存先がフォルダー・自分が作っていないパス
+
+    /// <summary>AtomicSave の保存先が既存フォルダーなら、IOException で拒否し、フォルダーは中身ごと残る。</summary>
+    [TestCase("save")]
+    [TestCase("update")]
+    public void AnAtomicSaveOntoADirectory_IsRejectedAndKeepsTheDirectory(string operation)
+    {
+        var dir    = Get(nameof(AnAtomicSaveOntoADirectory_IsRejectedAndKeepsTheDirectory), operation);
+        var source = Path.Combine(dir, "source.zip");
+        var dest   = Path.Combine(dir, "dest.zip");
+        var keep   = Path.Combine(dest, "keep.txt");
+        Directory.CreateDirectory(dest);
+        File.WriteAllText(keep, "keep");
+        using (var seed = new ArchiveWriter(Format.Zip))
+        {
+            seed.Add(GetSource("Sample.txt"), "old.txt");
+            seed.Save(source);
+        }
+
+        using var writer = new ArchiveWriter(Format.Zip, new CompressionOption { AtomicSave = true });
+        writer.Add(GetSource("Sample.txt"), "new.txt");
+
+        Assert.That(() =>
+        {
+            if (operation == "save") writer.Save(dest);
+            else writer.Update(source, dest);
+        }, Throws.TypeOf<IOException>());
+        Assert.That(File.Exists(keep), Is.True);
+        Assert.That(Directory.GetFileSystemEntries(dir).Select(Path.GetFileName),
+            Is.EquivalentTo(new[] { "source.zip", "dest.zip" }));
+    }
+
+    /// <summary>末尾に区切り文字がある保存先は IOException で拒否し、中身を残して一時ファイルも作らない。</summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public void AnAtomicSaveOntoADirectoryWithATrailingSeparator_IsRejected(bool existing)
+    {
+        var dir  = Get(nameof(AnAtomicSaveOntoADirectoryWithATrailingSeparator_IsRejected), $"{existing}");
+        var dest = Path.Combine(dir, "out");
+        Directory.CreateDirectory(dir);
+        if (existing)
+        {
+            Directory.CreateDirectory(dest);
+            File.WriteAllText(Path.Combine(dest, "keep.txt"), "keep");
+        }
+        using var writer = new ArchiveWriter(Format.Zip, new CompressionOption { AtomicSave = true });
+        writer.Add(GetSource("Sample.txt"), "new.txt");
+
+        Assert.That(() => writer.Save(dest + Path.DirectorySeparatorChar), Throws.TypeOf<IOException>());
+        Assert.That(Directory.GetFileSystemEntries(dir, "*", SearchOption.AllDirectories)
+            .Select(e => Path.GetRelativePath(dir, e)),
+            Is.EquivalentTo(existing ? new[] { "out", Path.Combine("out", "keep.txt") } : []));
+    }
+
+    /// <summary>ロック中ファイルの一時コピー用フォルダーを削除できなかった場合、LastTempPath がそれを指す。</summary>
+    [Test]
+    public void AnUndeletedCopyDirectory_IsReportedAsTheLastTempPath()
+    {
+        var dir  = Get(nameof(AnUndeletedCopyDirectory_IsReportedAsTheLastTempPath));
+        var file = CreateSourceFiles(dir, 1, 16)[0];
+        var before = Directory.GetDirectories(Path.GetTempPath(), "SevenZip_*");
+        FileStream held = null;
+        using var writer = new ArchiveWriter(Format.Zip);
+        writer.Add(file);
+        writer.FileCompressed += (_, _) =>
+        {
+            var copy = Directory.GetDirectories(Path.GetTempPath(), "SevenZip_*").Except(before)
+                .SelectMany(Directory.GetFiles)
+                .First(e => e.EndsWith("_file00.bin", StringComparison.Ordinal));
+            held = new FileStream(copy, FileMode.Open, FileAccess.Read, FileShare.Read);
+        };
+
+        try
+        {
+            Exception error;
+            using (new FileStream(file, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+            {
+                error = Capture(() => writer.Save(Path.Combine(dir, "out.zip")));
+            }
+
+            Assert.That(error, Is.Not.Null);
+            Assert.That(writer.LastTempPath, Is.EqualTo(Path.GetDirectoryName(held.Name)));
+        }
+        finally
+        {
+            if (held is not null)
+            {
+                held.Dispose();
+                Directory.Delete(Path.GetDirectoryName(held.Name), true);
+            }
+        }
+    }
+
+    /// <summary>分割保存で作れなかった既存の .002 (フォルダー・読み取り専用ファイル) は、後始末で消さない。</summary>
+    [TestCase("directory")]
+    [TestCase("readonly")]
+    public void AFailedVolume_KeepsTheExistingPathItCouldNotCreate(string kind)
+    {
+        var dir    = Get(nameof(AFailedVolume_KeepsTheExistingPathItCouldNotCreate), kind);
+        var source = Path.Combine(dir, "source.bin");
+        var dest   = Path.Combine(dir, "out.7z");
+        var second = $"{dest}.002";
+        Directory.CreateDirectory(dir);
+        var content = new byte[4096];
+        new Random(1).NextBytes(content);
+        File.WriteAllBytes(source, content);
+        if (kind == "directory")
+        {
+            Directory.CreateDirectory(second);
+            File.WriteAllText(Path.Combine(second, "keep.txt"), "keep");
+        }
+        else
+        {
+            File.WriteAllText(second, "keep");
+            File.SetAttributes(second, FileAttributes.ReadOnly);
+        }
+
+        try
+        {
+            using var writer = new ArchiveWriter(Format.SevenZip, new CompressionOption { VolumeSize = 1024 });
+            writer.Add(source, "source.bin");
+
+            Assert.That(() => writer.Save(dest), Throws.Exception);
+            Assert.That(File.Exists(kind == "directory" ? Path.Combine(second, "keep.txt") : second), Is.True);
+            Assert.That(File.Exists($"{dest}.001"), Is.False);
+        }
+        finally
+        {
+            if (kind == "readonly" && File.Exists(second)) File.SetAttributes(second, FileAttributes.Normal);
+        }
+    }
+
+    /// <summary>TAR の一時フォルダーを削除できなかった場合、LastTempPath がそのフォルダーを指す。</summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public void AnUndeletedTarDirectory_IsReportedAsTheLastTempPath(bool atomic)
+    {
+        var dir  = Get(nameof(AnUndeletedTarDirectory_IsReportedAsTheLastTempPath), $"{atomic}");
+        var dest = Path.Combine(dir, "out.tar");
+        Directory.CreateDirectory(dir);
+        using var writer = new ArchiveWriter(Format.Tar, new CompressionOption { AtomicSave = atomic });
+        writer.Add(GetSource("Sample.txt"), "sample.txt");
+        Io.Configure(new TarDirectoryDeleteFailureController());
+
+        var error = Capture(() => writer.Save(dest));
+        Io.Configure(new());
+
+        Assert.That(error, Is.Not.Null);
+        Assert.That(writer.LastTempPath, Does.Match(@"[\\/][0-9a-f]{32}$"));
+        Assert.That(Directory.Exists(writer.LastTempPath), Is.True);
+    }
+
+    #endregion
+
+    #region 長い名前
+
+    /// <summary>Add(Stream) の名前が長くても一時ファイルを作れて、エントリ名は元のままになる。</summary>
+    [Test]
+    public void AStreamWithAVeryLongName_IsStoredUnderTheSameName()
+    {
+        var dir  = Get(nameof(AStreamWithAVeryLongName_IsStoredUnderTheSameName));
+        var dest = Path.Combine(dir, "out.zip");
+        var name = new string('a', 240) + ".txt";
+        using (var writer = new ArchiveWriter(Format.Zip))
+        {
+            writer.Add(new MemoryStream([1, 2, 3]), name);
+            writer.Save(dest);
+        }
+
+        Assert.That(NamesOf(dest), Is.EqualTo(new[] { name }));
+    }
+
+    #endregion
+
+    #region 進捗とイベント
+
+    /// <summary>圧縮開始以降の Count は処理済み数で、減らずに TotalCount へ届く。</summary>
+    [TestCase(Format.SevenZip, 1)]
+    [TestCase(Format.SevenZip, 4)]
+    [TestCase(Format.Zip, 1)]
+    [TestCase(Format.Zip, 4)]
+    public void TheProgressCount_CountsCompletedItems(Format format, int threads)
+    {
+        var dir   = Get(nameof(TheProgressCount_CountsCompletedItems), $"{format}{threads}");
+        var files = CreateSourceFiles(dir, 4, 256 * 1024);
+        var empty = Path.Combine(dir, "empty.bin");
+        var child = Path.Combine(dir, "child");
+        var first = Path.Combine(dir, $"first.{format}");
+        File.WriteAllBytes(empty, []);
+        Directory.CreateDirectory(child);
+
+        var saved = new ReportList();
+        using (var writer = new ArchiveWriter(format, new CompressionOption { ThreadCount = threads }))
+        {
+            writer.Add(child);
+            writer.Add(empty);
+            foreach (var file in files) writer.Add(file);
+            writer.Save(first, saved);
+        }
+
+        var updated = new ReportList();
+        using (var writer = new ArchiveWriter(format, new CompressionOption { ThreadCount = threads }))
+        {
+            writer.Add(files[0], "added.bin");
+            writer.Update(first, Path.Combine(dir, $"second.{format}"), updated);
+        }
+
+        foreach (var reports in new[] { saved, updated })
+        {
+            var compressing = reports.Items.SkipWhile(e => e.State != ProgressState.Start).ToList();
+            var counts      = compressing.Select(e => e.Count).ToList();
+            var total       = compressing[0].TotalCount;
+
+            Assert.That(counts[0], Is.LessThan(total));
+            Assert.That(counts, Is.Ordered);
+            Assert.That(counts[^1], Is.EqualTo(total));
+        }
+    }
+
+    /// <summary>ファイルを開けず保存が失敗しても、FileCompressing と FileCompressed は組になる。</summary>
+    [Test]
+    public void AFileThatCannotBeOpened_StillFiresFileCompressedOnce()
+    {
+        var dir  = Get(nameof(AFileThatCannotBeOpened_StillFiresFileCompressedOnce));
+        var file = CreateSourceFiles(dir, 1, 16)[0];
+        using var writer = new ArchiveWriter(Format.Zip);
+        writer.Add(file);
+        var events = RecordFileEvents(writer);
+        Exception error;
+        using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            error = Capture(() => writer.Save(Path.Combine(dir, "out.zip")));
+        }
+
+        Assert.That(Flatten(error).Any(e => e is IOException), Is.True);
+        Assert.That(events.Select(e => (e.Started, e.Index)), Is.EqualTo(new[] { (true, 0), (false, 0) }));
+    }
+
+    /// <summary>圧縮途中の読み取りに失敗しても FileCompressed は 1 回出て、終了ハンドラーの例外は元の失敗を隠さない。</summary>
+    [TestCase(Format.Zip, false)]
+    [TestCase(Format.Zip, true)]
+    [TestCase(Format.SevenZip, false)]
+    [TestCase(Format.SevenZip, true)]
+    public void AReadFailureWhileCompressing_StillFiresFileCompressedOnce(Format format, bool handlerThrows)
+    {
+        var dir  = Get(nameof(AReadFailureWhileCompressing_StillFiresFileCompressedOnce), $"{format}{handlerThrows}");
+        var file = CreateSourceFiles(dir, 1, 4096)[0];
+        using var writer = new ArchiveWriter(format);
+        writer.Add(file);
+        var events = RecordFileEvents(writer);
+        if (handlerThrows) writer.FileCompressed += (_, _) => throw new InvalidOperationException("handler");
+        Io.Configure(new ReadFailureController());
+
+        var error = Capture(() => writer.Save(Path.Combine(dir, "out.bin")));
+        Io.Configure(new());
+
+        Assert.That(Flatten(error).Select(e => e.Message), Has.Member("read failed"));
+        Assert.That(events.Select(e => (e.Started, e.Index)), Is.EqualTo(new[] { (true, 0), (false, 0) }));
+    }
+
+    /// <summary>失敗の報告で Cancel が解除されても、FileCompressed は 1 回だけになる。</summary>
+    [TestCase(Format.Zip)]
+    [TestCase(Format.SevenZip)]
+    public void AnIgnoredOpenFailure_FiresFileCompressedOnce(Format format)
+    {
+        var dir  = Get(nameof(AnIgnoredOpenFailure_FiresFileCompressedOnce), $"{format}");
+        var file = CreateSourceFiles(dir, 1, 16)[0];
+        using var writer = new ArchiveWriter(format);
+        writer.Add(file);
+        var events = RecordFileEvents(writer);
+        using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Attempt(() => writer.Save(Path.Combine(dir, "out.bin"), new IgnoreFailures()));
+        }
+
+        Assert.That(events.Select(e => (e.Started, e.Index)), Is.EqualTo(new[] { (true, 0), (false, 0) }));
+    }
+
+    #endregion
+
+    #region 更新元の解読
+
+    /// <summary>ZIP の Update は、指定した Encoding で既存エントリ名を解読して削除する。</summary>
+    [Test]
+    public void UpdatingAZip_DecodesTheExistingNamesWithTheGivenEncoding()
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        var cyrillic = Encoding.GetEncoding(1251);
+        var dir      = Get(nameof(UpdatingAZip_DecodesTheExistingNamesWithTheGivenEncoding));
+        var source   = Path.Combine(dir, "source.zip");
+        var dest     = Path.Combine(dir, "dest.zip");
+        Directory.CreateDirectory(dir);
+        using (var zip = new ZipArchive(File.Create(source), ZipArchiveMode.Create, false, cyrillic))
+        {
+            foreach (var name in new[] { "привет.txt", "keep.txt" })
+            {
+                using var entry = zip.CreateEntry(name).Open();
+                entry.Write([1, 2, 3]);
+            }
+        }
+
+        using (var writer = new ArchiveWriter(Format.Zip, new CompressionOption { Encoding = cyrillic }))
+        {
+            writer.Remove("привет.txt");
+            writer.Update(source, dest);
+        }
+
+        Assert.That(NamesOf(dest), Is.EqualTo(new[] { "keep.txt" }));
+    }
+
+    /// <summary>暗号化ソリッド 7z は、sourcePassword だけを指定して削除できる。</summary>
+    [Test]
+    public void RemovingFromAnEncryptedSolidArchive_WorksWithOnlyTheSourcePassword()
+    {
+        var dir    = Get(nameof(RemovingFromAnEncryptedSolidArchive_WorksWithOnlyTheSourcePassword));
+        var files  = CreateSourceFiles(dir, 3, 4096);
+        var source = Path.Combine(dir, "source.7z");
+        var dest   = Path.Combine(dir, "dest.7z");
+        using (var seed = new ArchiveWriter(Format.SevenZip, new CompressionOption { Password = "password" }))
+        {
+            foreach (var file in files) seed.Add(file);
+            seed.Save(source);
+        }
+
+        using (var writer = new ArchiveWriter(Format.SevenZip))
+        {
+            writer.Remove("file01.bin");
+            writer.Update(source, dest, "password", null);
+        }
+
+        using var reader = new ArchiveReader(dest, "password");
+        Assert.That(reader.Items.Select(e => e.FullName), Is.EquivalentTo(new[] { "file00.bin", "file02.bin" }));
+        var extracted = Path.Combine(dir, "extracted");
+        reader.Save(extracted);
+        Assert.That(File.ReadAllBytes(Path.Combine(extracted, "file02.bin")), Is.EqualTo(File.ReadAllBytes(files[2])));
+    }
+
+    /// <summary>暗号化ソリッド 7z の組み直しで別の出力パスワードを指定すると失敗し、原本は変わらない。</summary>
+    [Test]
+    public void RemovingFromAnEncryptedSolidArchive_WithAnotherPassword_FailsAndKeepsTheSource()
+    {
+        var dir    = Get(nameof(RemovingFromAnEncryptedSolidArchive_WithAnotherPassword_FailsAndKeepsTheSource));
+        var files  = CreateSourceFiles(dir, 3, 4096);
+        var source = Path.Combine(dir, "source.7z");
+        using (var seed = new ArchiveWriter(Format.SevenZip, new CompressionOption { Password = "password" }))
+        {
+            foreach (var file in files) seed.Add(file);
+            seed.Save(source);
+        }
+        var original = File.ReadAllBytes(source);
+
+        using var writer = new ArchiveWriter(Format.SevenZip, new CompressionOption { Password = "another" });
+        writer.Remove("file01.bin");
+
+        Assert.That(() => writer.Update(source, source, "password", null), Throws.Exception);
+        Assert.That(File.ReadAllBytes(source), Is.EqualTo(original));
+    }
+
+    #endregion
+
     #region Controllers
+
+    /// <summary>GUID 名のフォルダー (TAR の一時フォルダー) の削除を失敗させる IoController。</summary>
+    private sealed class TarDirectoryDeleteFailureController : IoController
+    {
+        public override void Delete(string path)
+        {
+            if (Directory.Exists(path) && Regex.IsMatch(Path.GetFileName(path), "^[0-9a-f]{32}$"))
+                throw new IOException("delete failed");
+            base.Delete(path);
+        }
+    }
+
+    /// <summary>開いたファイルの読み取りを IOException にする IoController。</summary>
+    private sealed class ReadFailureController : IoController
+    {
+        public override FileStream Open(string path) => new ReadFailureStream(path);
+    }
+
+    private sealed class ReadFailureStream(string path) :
+        FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)
+    {
+        public override int Read(byte[] buffer, int offset, int count) => throw new IOException("read failed");
+
+        public override int Read(Span<byte> buffer) => throw new IOException("read failed");
+    }
+
+    /// <summary>失敗の Report の Cancel を解除する IProgress 実装。</summary>
+    private sealed class IgnoreFailures : IProgress<Report>
+    {
+        public void Report(Report value)
+        {
+            if (value.State == ProgressState.Failed) value.Cancel = false;
+        }
+    }
+
+    /// <summary>受け取った Report を順に保持する IProgress 実装。</summary>
+    private sealed class ReportList : IProgress<Report>
+    {
+        public List<Report> Items { get; } = [];
+
+        public void Report(Report value)
+        {
+            lock (Items) Items.Add(value);
+        }
+    }
 
     /// <summary>
     /// 指定ディレクトリのファイル列挙を、実際の遅延列挙と同じく MoveNext の時点で
@@ -1336,7 +1769,6 @@ internal class WriterRegressionTest : FileFixture
 
         private static IEnumerable<string> Deny(string path)
         {
-            // iterator なので例外は最初の MoveNext で発生する
             if (path.Length >= 0) throw new UnauthorizedAccessException($"Access to the path '{path}' is denied.");
             yield break;
         }

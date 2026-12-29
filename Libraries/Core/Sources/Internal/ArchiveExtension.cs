@@ -48,9 +48,7 @@ internal static class ArchiveExtension
     {
         var pv = new PropVariant();
         src.GetProperty((uint)index, pid, ref pv);
-        // Object プロパティ経由で文字列を取得する（BSTR はここで文字列にコピーされる）
         var obj = pv.Object;
-        // PropVariantClear を呼び出して BSTR ネイティブバッファを解放する
         pv.Clear();
         return obj as string;
     }
@@ -66,10 +64,8 @@ internal static class ArchiveExtension
     {
         var pv = new PropVariant();
         src.GetProperty((uint)index, pid, ref pv);
-        // VT_UI4 または VT_UINT の場合のみ値を返す（それ以外は default）
         var dest = pv.VarType == VarEnum.VT_UI4 || pv.VarType == VarEnum.VT_UINT
             ? pv.GetUInt32() : default;
-        // 期待外の型（BSTR 等）が返された場合のネイティブバッファも解放する
         pv.Clear();
         return dest;
     }
@@ -85,7 +81,6 @@ internal static class ArchiveExtension
     {
         var pv = new PropVariant();
         src.GetProperty((uint)index, pid, ref pv);
-        // VT_BOOL かつ値が非ゼロの場合のみ true を返す
         var dest = pv.VarType == VarEnum.VT_BOOL && pv.GetBool();
         pv.Clear();
         return dest;
@@ -102,8 +97,8 @@ internal static class ArchiveExtension
     {
         var pv = new PropVariant();
         src.GetProperty((uint)index, pid, ref pv);
-        // VT_UI8 の場合のみ値を返す（それ以外は default）
-        var dest = pv.VarType == VarEnum.VT_UI8 ? pv.GetUInt64() : default;
+        var dest = pv.VarType == VarEnum.VT_UI8 ? pv.GetUInt64() :
+                   pv.VarType == VarEnum.VT_UI4 ? pv.GetUInt32() : 0UL;
         pv.Clear();
         return dest;
     }
@@ -136,7 +131,6 @@ internal static class ArchiveExtension
     {
         var pv = new PropVariant();
         src.GetProperty((uint)index, pid, ref pv);
-        // PropVariant.GetFileTime() 内で VarType チェックを行い default を返す
         var dest = pv.GetFileTime();
         pv.Clear();
         return dest;
@@ -155,34 +149,20 @@ internal static class ArchiveExtension
     /// </remarks>
     public static string GetPath(this IInArchive src, int index, string path)
     {
-        // まず 7-zip からパスを取得する（GetString を使って BSTR メモリを解放する）。
-        // PropVariant.Object 経由の取得は VT_BSTR のネイティブバッファを解放しないため、
-        // エントリ列挙のたびに 1 エントリ 1 BSTR がリークしていた（大量エントリの書庫で顕著）。
         var dest = src.GetString(index, ItemPropId.Path);
-        if (dest.HasValue()) return dest; // 取得できた場合はそのまま返す
+        if (dest.HasValue()) return dest;
 
-        // パスが取得できなかった場合（TAR など）はアーカイブ名から生成する
         var tmp = Io.GetBaseName(path);
 
-        // sourceHint なしの Stream で開いた場合など、アーカイブ名からも導出できない場合は
-        // 既定名を与える。空のままだと FullName が空になり、ExtractCallback が出力 Stream を
-        // 作らずに「何も書かずに成功」してしまう (FileExtracting / FileExtracted イベントは
-        // 発火するので利用者は展開できたと誤認する)。この既定名は本ライブラリ独自の値。
-        // サニタイズで空になったエントリ ("..", "." 等) はここを通らない (7z.dll から
-        // 非空のパスが返る) ため、従来どおり展開対象外のままである。
         if (!Io.GetFileName(tmp).HasValue())
             return index == 0 ? NoNameEntry : $"{NoNameEntry}({index})";
-        // 拡張子が既知のアーカイブ形式なら、その拡張子なしのファイル名を返す
         var fmt = FormatFactory.FromExtension(Io.GetExtension(tmp));
-        if (fmt != Format.Unknown) return Io.GetFileName(tmp);
-
-        // インデックスが 0 以外の場合は (index) を末尾に付けて区別する
         var name = index == 0 ? Io.GetFileName(tmp) : $"{Io.GetFileName(tmp)}({index})";
-        var ext  = Io.GetExtension(path).ToLowerInvariant();
-        // .tbz2 / .tb2 / .tXz 形式（TAR 系圧縮フォーマット）かどうかを判定する
+        if (fmt != Format.Unknown) return name;
+
+        var ext = Io.GetExtension(path).ToLowerInvariant();
         var tar  = ext == ".tb2" || ext == ".tbz2" ||
                    ext.Length == 4 && ext[0] == '.' && ext[1] == 't' && ext[3] == 'z';
-        // TAR 系の場合は .tar 拡張子を付与する
         return tar ? $"{name}.tar" : name;
     }
 

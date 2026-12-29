@@ -322,6 +322,41 @@ internal class ExtractCallbackTest : FileFixture
         Assert.That(fired, Is.Empty);
     }
 
+    /// <summary>誤パスワードで終わったエントリの終了イベントは、処理後に 1 回だけ発火し、結果を変えない。</summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public void WrongPassword_FiresTheFinishedHandlerOnceWithoutChangingTheResult(bool throws)
+    {
+        var destination = Get(nameof(WrongPassword_FiresTheFinishedHandlerOnceWithoutChangingTheResult), $"{throws}");
+        var fired = new List<int>();
+        using var fixture = new Fixture(destination, finished: e =>
+        {
+            fired.Add(e.Index);
+            if (throws) throw new InvalidOperationException();
+            e.Cancel = true;
+        });
+
+        var code = fixture.Extract("a.txt", SevenZipCode.WrongPassword);
+        fixture.Callback.FinishPending();
+        fixture.Callback.FinishPending();
+
+        Assert.That((code, fired, fixture.Callback.HasExceptions),
+            Is.EqualTo(((int)SevenZipCode.WrongPassword, new List<int> { (int)fixture.IndexOf("a.txt") }, false)));
+    }
+
+    /// <summary>SetTotal を呼ばない形式でも、SetCompleted の値がそのまま Bytes になる。</summary>
+    [Test]
+    public unsafe void SetCompletedWithoutSetTotal_KeepsTheByteCount()
+    {
+        var destination = Get(nameof(SetCompletedWithoutSetTotal_KeepsTheByteCount));
+        using var fixture = new Fixture(destination);
+        var completed = 100L;
+
+        fixture.Callback.SetCompleted((IntPtr)(&completed));
+
+        Assert.That((fixture.Callback.Bytes, fixture.Callback.TotalBytes), Is.EqualTo((100L, -1L)));
+    }
+
     #endregion
 
     #region Dispose

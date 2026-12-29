@@ -105,61 +105,42 @@ internal sealed class UpdatePlan
         HashSet<uint> removeSet,
         IReadOnlyDictionary<uint, string> renameMap)
     {
-        // 新規アイテムの相対パスをキーとした置換マップを構築する。
-        // '/' は '\' に正規化して外部作成 ZIP（非 Windows ツール）との一致を保証する。
-        // OrdinalIgnoreCase: Windows ファイルシステムは大文字小文字を区別しないため。
         var replaceMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < newItems.Count; i++)
             replaceMap[newItems[i].RelativeName.Replace('/', '\\')] = i;
 
         var entries = new List<Entry>();
 
-        // 置換で使用済みの新規アイテムインデックスを追跡し、Phase 2 での重複追加を防ぐ。
         var usedNewIndices = new HashSet<int>();
+        var replacedPaths = new HashSet<string>(StringComparer.Ordinal);
+        var targets = FindReplaceTargets(existingCount, existingPaths, newItems, replaceMap, removeSet, renameMap);
 
-        // Phase 1: 既存アイテムを順に処理し、Keep / Replace / Rename / Remove を決定する
         for (uint i = 0; i < existingCount; i++)
         {
-            // 削除セットに含まれるアイテムはエントリに追加しない（= 削除扱い）。
-            // エントリに含めないことで TotalCount が減り、出力アーカイブから除外される。
             if (removeSet?.Contains(i) == true) continue;
 
-            // renameMap でも削除扱い（値が null/empty）の場合はスキップ
             string renameTo = null;
             var hasRename = renameMap is not null && renameMap.TryGetValue(i, out renameTo);
             if (hasRename && string.IsNullOrEmpty(renameTo)) continue;
 
-            // パス区切り文字を正規化（外部作成 ZIP は '/' を使用する場合がある）
             var path = existingPaths(i).Replace('/', '\\');
 
-            // Add との照合は「出力上のパス」(rename があれば rename 後のパス) で行う。
-            // 元パスだけで照合すると、renameMap{i:"x"} と Add(..., "x") の併用で
-            // rename 後のエントリ "x" と Add の "x" が両方出力され、同名エントリが 2 つになる
-            // (Update(Stream, Stream, renameMap, ...) の「Add の内容が優先」契約に反する)。
-            // rename 先が Add と一致した場合、rename 元エントリは Add のデータで置換する。
             var effectivePath = hasRename ? renameTo.Replace('/', '\\') : path;
 
-            // 既存側にケースだけ違う重複パス (非 Windows 製アーカイブの "README" と "readme" 等) が
-            // あると、OrdinalIgnoreCase の replaceMap では両方が同じ新規アイテムにヒットして
-            // 出力に同一パスのエントリが 2 つ並び、片方の元データが意図せず失われる。
-            // 先にヒットした 1 件だけを置換し、残りは Keep に倒して挙動を決定的にする。
-            if (replaceMap.TryGetValue(effectivePath, out var newIdx) && !usedNewIndices.Contains(newIdx))
+            if (targets.TryGetValue(i, out var newIdx))
             {
-                // 置換: 新規アイテムのデータ/プロパティで既存エントリを上書きする。
-                // indexInArchive に元インデックスを渡すことで 7-zip がデータを再利用できる。
                 entries.Add(new Entry
                 {
                     IsNewOrReplaced = true,
                     OriginalIndex   = i,
                     NewItemIndex    = newIdx,
                 });
-                // このインデックスは Phase 2 での追加処理をスキップする。
                 usedNewIndices.Add(newIdx);
+                if (!hasRename) replacedPaths.Add(path);
             }
+            else if (!hasRename && replacedPaths.Contains(path)) continue;
             else if (hasRename)
             {
-                // 保持 + rename: データは既存のまま、プロパティ（Path）だけ新しい値に差し替え。
-                // RenameTo を正規化してから格納する。
                 entries.Add(new Entry
                 {
                     IsNewOrReplaced = false,
@@ -170,41 +151,84 @@ internal sealed class UpdatePlan
             }
             else
             {
-                // 保持: 既存データをそのままコピーする (newdata=0, newprop=0)。
-                // 7-zip はこのエントリについて GetStream を呼び出さない。
                 entries.Add(new Entry
                 {
                     IsNewOrReplaced = false,
                     OriginalIndex   = i,
-                    NewItemIndex    = -1, // 対応する新規アイテムは存在しない
+                    NewItemIndex    = -1,
                 });
             }
         }
 
-        // Phase 2: 既存エントリへの置換で使われなかった純粋な新規アイテムを末尾に追加する
         for (var i = 0; i < newItems.Count; i++)
         {
-            // 既存エントリの置換に使用済みのものはスキップ
             if (usedNewIndices.Contains(i)) continue;
 
             entries.Add(new Entry
             {
                 IsNewOrReplaced = true,
-                OriginalIndex   = uint.MaxValue, // 対応する既存エントリなし（純粋新規）
+                OriginalIndex   = uint.MaxValue,
                 NewItemIndex    = i,
             });
         }
 
-        // rename によって出力に同名エントリが生じないことを検証する (書き込み開始前に拒否)。
         ThrowIfRenameCollides(entries, existingPaths, newItems, renameMap);
 
-        // List<Entry> をイミュータブルな配列に変換して Entries プロパティに格納する
         Entries = [.. entries];
     }
 
     #endregion
 
     #region Methods
+
+    /// <summary>
+    /// 同じ相対パス（大文字小文字は区別しない）のアイテムを、最後に追加されたものだけに絞る。
+    /// </summary>
+    /// <param name="src">追加順のアイテム。</param>
+    /// <returns>元の順序を保った、パスの重複がないリスト。</returns>
+    internal static IList<RawEntity> KeepLast(IList<RawEntity> src)
+    {
+        var last = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < src.Count; i++) last[src[i].RelativeName.Replace('/', '\\')] = i;
+        if (last.Count == src.Count) return src;
+
+        var dest = new List<RawEntity>(last.Count);
+        for (var i = 0; i < src.Count; i++)
+            if (last[src[i].RelativeName.Replace('/', '\\')] == i) dest.Add(src[i]);
+        return dest;
+    }
+
+    /// <summary>
+    /// 新規アイテムごとに、置換する既存エントリを 1 件ずつ選ぶ。
+    /// </summary>
+    /// <returns>既存インデックス → 新規アイテムのインデックス のマップ。</returns>
+    /// <remarks>
+    /// 大文字小文字まで一致する最初のエントリを優先し、無ければ区別せずに一致する最初のエントリを選ぶ。
+    /// </remarks>
+    private static Dictionary<uint, int> FindReplaceTargets(uint existingCount, Func<uint, string> existingPaths,
+        IList<RawEntity> newItems, Dictionary<string, int> replaceMap,
+        HashSet<uint> removeSet, IReadOnlyDictionary<uint, string> renameMap)
+    {
+        var found = new Dictionary<int, (uint Index, bool Exact)>();
+        for (uint i = 0; i < existingCount; i++)
+        {
+            if (removeSet?.Contains(i) == true) continue;
+
+            string renameTo = null;
+            var hasRename = renameMap is not null && renameMap.TryGetValue(i, out renameTo);
+            if (hasRename && string.IsNullOrEmpty(renameTo)) continue;
+
+            var path = (hasRename ? renameTo : existingPaths(i)).Replace('/', '\\');
+            if (!replaceMap.TryGetValue(path, out var newIdx)) continue;
+
+            var exact = path == newItems[newIdx].RelativeName.Replace('/', '\\');
+            if (!found.TryGetValue(newIdx, out var cur) || (exact && !cur.Exact)) found[newIdx] = (i, exact);
+        }
+
+        var dest = new Dictionary<uint, int>(found.Count);
+        foreach (var kv in found) dest[kv.Value.Index] = kv.Key;
+        return dest;
+    }
 
     /// <summary>
     /// 削除名の集合から、削除対象となる既存インデックスの集合を収集する。
@@ -229,7 +253,6 @@ internal sealed class UpdatePlan
             var path = existingPaths[i];
             if (path.Length == 0) continue;
 
-            // 自身と全祖先を O(1) で判定する
             var cursor = path;
             while (cursor.Length > 0)
             {
@@ -312,7 +335,6 @@ internal sealed class UpdatePlan
     {
         if (renameMap is null || renameMap.Count == 0) return;
 
-        // 出力パス → (件数, rename 由来を含むか)。OrdinalIgnoreCase は replaceMap と同じ規則。
         var names = new Dictionary<string, (int Count, bool Renamed)>(entries.Count, StringComparer.OrdinalIgnoreCase);
         foreach (var e in entries)
         {
@@ -321,7 +343,6 @@ internal sealed class UpdatePlan
             else if (e.RenameTo is not null) name = e.RenameTo;
             else name = existingPaths(e.OriginalIndex).Replace('/', '\\');
 
-            // rename 先で Add に置換されたエントリも rename 由来として数える
             var renamed = e.RenameTo is not null ||
                 (e.OriginalIndex != uint.MaxValue && renameMap.ContainsKey(e.OriginalIndex));
 

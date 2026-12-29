@@ -16,10 +16,8 @@
 //
 /* ------------------------------------------------------------------------- */
 using System;
-using System.Text;
 namespace Cube.Collections;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// NumericStringComparer
 ///
@@ -28,13 +26,11 @@ namespace Cube.Collections;
 /// values.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class NumericStringComparer : StringComparer
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// NumericStringComparer
     ///
@@ -42,10 +38,8 @@ public class NumericStringComparer : StringComparer
     /// Initializes a new instance.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public NumericStringComparer() : this(Ordinal) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// NumericStringComparer
     ///
@@ -55,14 +49,12 @@ public class NumericStringComparer : StringComparer
     ///
     /// <param name="src">Raw string comparer.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public NumericStringComparer(StringComparer src) => _inner = src;
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Compare
     ///
@@ -80,17 +72,15 @@ public class NumericStringComparer : StringComparer
     /// otherwise, Greater than zero.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public override int Compare(string x, string y)
     {
         if (x is null && y is null) return 0;
         if (x is null) return -1;
         if (y is null) return 1;
 
-        return Compare(x.GetEnumerator(), y.GetEnumerator());
+        return CompareSegments(x, y);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Equals
     ///
@@ -105,10 +95,8 @@ public class NumericStringComparer : StringComparer
     /// true if the specified objects are equal; otherwise, false.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public override bool Equals(string x, string y) => _inner.Equals(x, y);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetHashCode
     ///
@@ -123,77 +111,63 @@ public class NumericStringComparer : StringComparer
     ///
     /// <returns>Hash code for the specified object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public override int GetHashCode(string obj) => _inner.GetHashCode(obj);
 
     #endregion
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
     ///
-    /// Compare
+    /// CompareSegments
     ///
     /// <summary>
-    /// Compares two objects and returns an indication of their relative
-    /// sort order.
+    /// Compares two strings, treating consecutive digits as a number.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
-    private int Compare(CharEnumerator x, CharEnumerator y)
+    private int CompareSegments(string x, string y)
     {
-        while (true)
+        var i = 0;
+        var j = 0;
+
+        while (i < x.Length && j < y.Length)
         {
-            var zx = x.MoveNext();
-            var zy = y.MoveNext();
-
-            if (!zx && !zy) return  0;
-            if (!zx)        return -1;
-            if (!zy)        return  1;
-
-            if (char.IsDigit(x.Current) && char.IsDigit(y.Current))
+            if (char.IsDigit(x[i]) && char.IsDigit(y[j]))
             {
-                var sx = GetNumericString(x);
-                var sy = GetNumericString(y);
+                var sx = GetNumericString(x, ref i);
+                var sy = GetNumericString(y, ref j);
 
-                // 1. compare as numeric
                 if (long.TryParse(sx, out var nx) && long.TryParse(sy, out var ny))
                 {
                     var z0 = nx.CompareTo(ny);
                     if (z0 != 0) return z0;
                 }
 
-                // 2. compare as string
                 var z1 = _inner.Compare(sx, sy);
                 if (z1 != 0) return z1;
             }
             else
             {
-                var z = _inner.Compare(x.Current.ToString(), y.Current.ToString());
+                var z = _inner.Compare(x[i++].ToString(), y[j++].ToString());
                 if (z != 0) return z;
             }
         }
+
+        return (i < x.Length).CompareTo(j < y.Length);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetNumericString
     ///
     /// <summary>
-    /// Gets a substring of the specified char enumerator object
-    /// that represents a numeric value.
+    /// Gets the substring starting at the specified index that represents
+    /// a numeric value, and advances the index past it.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
-    private string GetNumericString(CharEnumerator src)
+    private static string GetNumericString(string src, ref int index)
     {
-        var dest = new StringBuilder();
-        while (char.IsNumber(src.Current))
-        {
-            _ = dest.Append(src.Current);
-            if (!src.MoveNext()) break;
-        }
-        return dest.ToString();
+        var start = index;
+        while (index < src.Length && char.IsNumber(src[index])) index++;
+        return src[start..index];
     }
 
     #endregion

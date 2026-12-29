@@ -17,6 +17,7 @@
 /* ------------------------------------------------------------------------- */
 using NUnit.Framework;
 using System;
+using System.IO;
 using System.Linq;
 namespace Cube.FileSystem.SevenZip.Tests;
 
@@ -176,6 +177,19 @@ internal class CallbackBaseTest
             () => callback.RunFunc(() => throw new OutOfMemoryException(), ProgressState.Start, Target));
 
         Assert.That(callback.Exceptions, Is.Empty);
+    }
+
+    /// <summary>失敗の報告で報告先が例外を投げても、先に積んだ元の例外を保ち、Cancel を返す。</summary>
+    [Test]
+    public void AThrowingAggregatorOnFailed_KeepsTheOriginalException()
+    {
+        var error = new InvalidOperationException("boom");
+        var callback = new CallbackProbe(new RecordingProgress { Handler = _ => throw new IOException("report") });
+
+        var code = callback.RunFunc(() => throw error, ProgressState.Start, Target);
+
+        Assert.That((code, callback.Exceptions.ToArray()),
+            Is.EqualTo(((int)SevenZipCode.Cancel, new Exception[] { error })));
     }
 
     #endregion

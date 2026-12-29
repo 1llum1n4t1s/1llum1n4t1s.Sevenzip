@@ -392,6 +392,24 @@ internal class UpdateCallbackTest : FileFixture
         Assert.That(Path.GetFileName(copy), Does.Match("^[0-9a-f]{32}_a\\.bin$"));
     }
 
+    /// <summary>長い名前のロック中ファイルは、255 文字に収まるよう先頭を切り詰めた名前でコピーする。</summary>
+    [TestCase("a", 240, "")]
+    [TestCase("\U0001F600", 120, "a")]
+    public void ACopyOfALockedFileWithALongName_FitsInAFileName(string unit, int count, string suffix)
+    {
+        var name = string.Concat(Enumerable.Repeat(unit, count)) + suffix + ".bin";
+        var path = CreateFile(nameof(ACopyOfALockedFileWithALongName_FitsInAFileName) + count, [1, 2, 3], name);
+        using var locker = Lock(path);
+        var before = TemporaryDirectories();
+        using var callback = new UpdateCallback([new RawEntity(path, "a.bin")], new RecordingProgress());
+        callback.GetStream(0, out _);
+
+        var copy = Path.GetFileName(Directory.GetFiles(TemporaryDirectories().Except(before).Single()).Single());
+
+        Assert.That((copy.Length <= 255, copy.EndsWith(".bin"), char.IsLowSurrogate(copy[33])),
+            Is.EqualTo((true, true, false)));
+    }
+
     /// <summary>一時ディレクトリの名前は、SevenZip_ と GUID になる。</summary>
     [Test]
     public void TheTemporaryDirectory_IsNamedWithAGuid()

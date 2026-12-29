@@ -128,6 +128,21 @@ internal class CompressionOptionTest
             "Format.Tar does not support encryption. Remove Password or switch to Format.SevenZip / Format.Zip."));
     }
 
+    /// <summary>暗号化できない形式にパスワードを指定すると、InvalidOperationException で拒否される。</summary>
+    [TestCase(Format.GZip)]
+    [TestCase(Format.BZip2)]
+    [TestCase(Format.XZ)]
+    [TestCase(Format.Wim)]
+    public void AFormatWithoutEncryptionWithAPassword_IsRejected(Format format)
+    {
+        var option = new CompressionOption { Password = "secret" };
+
+        var ex = Assert.Throws<InvalidOperationException>(() => option.Validate(format));
+
+        Assert.That(ex.Message, Is.EqualTo(
+            $"Format.{format} does not support encryption. Remove Password or switch to Format.SevenZip / Format.Zip."));
+    }
+
     /// <summary>Tar でもパスワードが空文字列なら、受け付けられる。</summary>
     [Test]
     public void ATarWithAnEmptyPassword_IsAccepted()

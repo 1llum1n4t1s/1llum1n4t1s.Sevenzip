@@ -23,7 +23,6 @@ using System.IO;
 using System.Linq;
 namespace Cube.FileSystem.SevenZip.Tests;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ArchiveTestIntegrityTest
 ///
@@ -35,7 +34,6 @@ namespace Cube.FileSystem.SevenZip.Tests;
 /// なること (NullReferenceException への退化防止) も検証する。
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [TestFixture]
 internal class ArchiveTestIntegrityTest : FileFixture
 {
@@ -72,6 +70,59 @@ internal class ArchiveTestIntegrityTest : FileFixture
         using var reader = new ArchiveReader(src, "password");
 
         Assert.That(() => reader.Test(), Throws.TypeOf<EncryptionException>());
+    }
+
+    /// <summary>
+    /// Filter で全エントリを除外すると、破損した書庫の Test() でも失敗しない。
+    /// </summary>
+    [Test]
+    public void ACorruptedArchiveWithEveryEntryFiltered_PassesTheTest()
+    {
+        using var reader = new ArchiveReader(Corrupted("Password.7z"), "password",
+            new ArchiveOption { Filter = _ => true });
+
+        Assert.That(() => reader.Test(), Throws.Nothing);
+    }
+
+    /// <summary>
+    /// Filter に一致しないエントリだけが Test() の対象になる。
+    /// </summary>
+    [Test]
+    public void AFilteredTest_RaisesEventsOnlyForTheRest()
+    {
+        using var reader = new ArchiveReader(GetSource("Password.7z"), "password",
+            new ArchiveOption { Filter = e => e.Name == "First.txt" });
+        var tested = new System.Collections.Generic.List<string>();
+        reader.FileExtracting += (_, e) => tested.Add(e.Target.FullName);
+
+        reader.Test();
+
+        Assert.That(tested, Is.EquivalentTo(new[] { "Password", @"Password\Second.txt" }));
+    }
+
+    /// <summary>
+    /// Filter が投げた例外は、展開時と同じく SevenZipException の InnerException に入る。
+    /// </summary>
+    [Test]
+    public void AFilterThatThrows_FailsTheTestWithSevenZipException()
+    {
+        using var reader = new ArchiveReader(GetSource("Password.7z"), "password",
+            new ArchiveOption { Filter = _ => throw new InvalidOperationException("filter") });
+
+        Assert.That(() => reader.Test(), Throws.TypeOf<SevenZipException>()
+            .With.InnerException.TypeOf<InvalidOperationException>());
+    }
+
+    /// <summary>
+    /// 書庫の一部だけを指定した検査でも、Filter に一致するエントリは除外される。
+    /// </summary>
+    [Test]
+    public void AFilteredTestWithIndices_SkipsTheMatchedIndex()
+    {
+        using var reader = new ArchiveReader(Corrupted("Password.7z"), "password",
+            new ArchiveOption { Filter = e => !e.IsDirectory });
+
+        Assert.That(() => reader.Save(null, [0u, 1u, 2u], null), Throws.Nothing);
     }
 
     /// <summary>

@@ -23,7 +23,6 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ObservableBase
 ///
@@ -32,12 +31,10 @@ namespace Cube;
 /// ObservableBase classes.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public abstract class ObservableBase : DisposableBase, INotifyPropertyChanged
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ObservableBase
     ///
@@ -45,10 +42,8 @@ public abstract class ObservableBase : DisposableBase, INotifyPropertyChanged
     /// Initializes a new instance.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected ObservableBase() : this(0) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ObservableBase
     ///
@@ -74,10 +69,8 @@ public abstract class ObservableBase : DisposableBase, INotifyPropertyChanged
     /// [30, 37] to 26.64 (37 * 0.72).
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     protected ObservableBase(int capacity) : this(capacity, Dispatcher.Vanilla) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ObservableBase
     ///
@@ -87,10 +80,8 @@ public abstract class ObservableBase : DisposableBase, INotifyPropertyChanged
     ///
     /// <param name="dispatcher">Dispatcher object.</param>
     ///
-    /* --------------------------------------------------------------------- */
     protected ObservableBase(Dispatcher dispatcher) : this(0, dispatcher) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ObservableBase
     ///
@@ -105,7 +96,6 @@ public abstract class ObservableBase : DisposableBase, INotifyPropertyChanged
     ///
     /// <param name="dispatcher">Dispatcher object.</param>
     ///
-    /* --------------------------------------------------------------------- */
     protected ObservableBase(int capacity, Dispatcher dispatcher)
     {
         Dispatcher = dispatcher;
@@ -116,7 +106,6 @@ public abstract class ObservableBase : DisposableBase, INotifyPropertyChanged
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Dispatcher
     ///
@@ -124,14 +113,12 @@ public abstract class ObservableBase : DisposableBase, INotifyPropertyChanged
     /// Gets or sets the dispatcher object.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected Dispatcher Dispatcher { get; set; }
 
     #endregion
 
     #region Events
 
-    /* --------------------------------------------------------------------- */
     ///
     /// PropertyChanged
     ///
@@ -139,10 +126,8 @@ public abstract class ObservableBase : DisposableBase, INotifyPropertyChanged
     /// Occurs when a property is changed.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public event PropertyChangedEventHandler PropertyChanged;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// OnPropertyChanged
     ///
@@ -152,18 +137,16 @@ public abstract class ObservableBase : DisposableBase, INotifyPropertyChanged
     ///
     /// <param name="e">Arguments of the event being raised.</param>
     ///
-    /* --------------------------------------------------------------------- */
     protected virtual void OnPropertyChanged(PropertyChangedEventArgs e)
     {
         if (PropertyChanged is null) return;
-        Dispatcher.Invoke(() => PropertyChanged(this, e));
+        Dispatcher.Invoke(() => PropertyChanged?.Invoke(this, e));
     }
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Refresh
     ///
@@ -174,10 +157,8 @@ public abstract class ObservableBase : DisposableBase, INotifyPropertyChanged
     ///
     /// <param name="name">Property name.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public void Refresh(string name) => OnPropertyChanged(new(name));
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Refresh
     ///
@@ -189,14 +170,12 @@ public abstract class ObservableBase : DisposableBase, INotifyPropertyChanged
     /// <param name="name">Property name.</param>
     /// <param name="more">More property names.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public void Refresh(string name, params string[] more)
     {
         OnPropertyChanged(new(name));
         Refresh(more.AsEnumerable());
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Refresh
     ///
@@ -207,13 +186,11 @@ public abstract class ObservableBase : DisposableBase, INotifyPropertyChanged
     ///
     /// <param name="names">Property names.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public void Refresh(IEnumerable<string> names)
     {
         foreach (var s in names) OnPropertyChanged(new(s));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Get
     ///
@@ -228,13 +205,11 @@ public abstract class ObservableBase : DisposableBase, INotifyPropertyChanged
     ///
     /// <returns>Value of the property.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     protected T Get<T>(Func<T> creator, [CallerMemberName] string name = null)
     {
         if (name is null) return default;
 
         // ReSharper disable InconsistentlySynchronizedField
-        // for performance reasons.
         if (!_fields.ContainsKey(name))
         {
             lock (_fields.SyncRoot)
@@ -245,7 +220,6 @@ public abstract class ObservableBase : DisposableBase, INotifyPropertyChanged
         return (T)_fields[name];
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Get
     ///
@@ -257,11 +231,9 @@ public abstract class ObservableBase : DisposableBase, INotifyPropertyChanged
     ///
     /// <returns>Value of the property.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     protected T Get<T>([CallerMemberName] string name = null) =>
         Get(() => default(T), name);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Set
     ///
@@ -275,11 +247,9 @@ public abstract class ObservableBase : DisposableBase, INotifyPropertyChanged
     ///
     /// <returns>True for done; false for cancel.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     protected bool Set<T>(T value, [CallerMemberName] string name = null) =>
         Set(value, EqualityComparer<T>.Default, name);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Set
     ///
@@ -294,7 +264,6 @@ public abstract class ObservableBase : DisposableBase, INotifyPropertyChanged
     ///
     /// <returns>True for done; false for cancel.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     protected bool Set<T>(T value, IEqualityComparer<T> compare, [CallerMemberName] string name = null)
     {
         if (name is null) return false;
@@ -309,7 +278,6 @@ public abstract class ObservableBase : DisposableBase, INotifyPropertyChanged
         return set;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Set
     ///
@@ -324,11 +292,9 @@ public abstract class ObservableBase : DisposableBase, INotifyPropertyChanged
     ///
     /// <returns>True for done; false for cancel.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     protected bool Set<T>(ref T field, T value, [CallerMemberName] string name = null) =>
         Set(ref field, value, EqualityComparer<T>.Default, name);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Set
     ///
@@ -344,7 +310,6 @@ public abstract class ObservableBase : DisposableBase, INotifyPropertyChanged
     ///
     /// <returns>True for done; false for cancel.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     protected bool Set<T>(ref T field, T value, IEqualityComparer<T> compare,
         [CallerMemberName] string name = null)
     {
@@ -357,7 +322,6 @@ public abstract class ObservableBase : DisposableBase, INotifyPropertyChanged
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetCore
     ///
@@ -366,7 +330,6 @@ public abstract class ObservableBase : DisposableBase, INotifyPropertyChanged
     /// not equal.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static bool SetCore<T>(ref T field, T value, IEqualityComparer<T> compare)
     {
         if (compare.Equals(field, value)) return false;

@@ -21,7 +21,6 @@ using System.IO;
 using System.Runtime.InteropServices.Marshalling;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ArchiveStreamReader
 ///
@@ -29,13 +28,11 @@ namespace Cube.FileSystem.SevenZip;
 /// Represents a stream for reading an archive.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [GeneratedComClass]
 internal partial class ArchiveStreamReader : ArchiveStreamBase, IInStream
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArchiveStreamReader
     ///
@@ -46,10 +43,8 @@ internal partial class ArchiveStreamReader : ArchiveStreamBase, IInStream
     ///
     /// <param name="src">Target stream.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public ArchiveStreamReader(Stream src) : this(src, true) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArchiveStreamReader
     ///
@@ -65,7 +60,6 @@ internal partial class ArchiveStreamReader : ArchiveStreamBase, IInStream
     /// </param>
     /// <param name="errorHandler">Stream I/O 例外の通知先。</param>
     ///
-    /* --------------------------------------------------------------------- */
     public ArchiveStreamReader(Stream src, bool dispose, Action<Exception> errorHandler = null) :
         base(src, dispose, errorHandler) { }
 
@@ -73,7 +67,6 @@ internal partial class ArchiveStreamReader : ArchiveStreamBase, IInStream
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Read
     ///
@@ -87,7 +80,6 @@ internal partial class ArchiveStreamReader : ArchiveStreamBase, IInStream
     ///
     /// <returns>S_OK if success.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public unsafe int Read(nint data, uint size, nint processedSize)
     {
         if (processedSize != 0) *(uint*)processedSize = 0;
@@ -96,7 +88,7 @@ internal partial class ArchiveStreamReader : ArchiveStreamBase, IInStream
             var buf = new Span<byte>((void*)data, checked((int)size));
             var read = BaseStream.Read(buf);
             if (processedSize != 0) *(uint*)processedSize = (uint)read;
-            return 0; // S_OK
+            return 0;
         }
         catch (Exception e) { return Capture(e); }
     }

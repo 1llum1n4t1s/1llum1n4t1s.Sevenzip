@@ -18,12 +18,12 @@
 using Cube.Collections;
 using Cube.Collections.Extensions;
 using Cube.Text.Extensions;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 namespace Cube.FileSystem;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// SafePath
 ///
@@ -35,12 +35,10 @@ namespace Cube.FileSystem;
 ///
 /// <param name="src">Original path.</param>
 ///
-/* ------------------------------------------------------------------------- */
 public sealed class SafePath(string src)
 {
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Source
     ///
@@ -48,10 +46,8 @@ public sealed class SafePath(string src)
     /// Gets the original path.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Source { get; } = src;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Value
     ///
@@ -59,10 +55,8 @@ public sealed class SafePath(string src)
     /// Gets the escaped path.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Value => EscapeOnce().Value;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Parts
     ///
@@ -72,10 +66,8 @@ public sealed class SafePath(string src)
     /// the provided condition.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public IEnumerable<string> Parts => EscapeOnce().Parts;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// EscapeChar
     ///
@@ -83,14 +75,12 @@ public sealed class SafePath(string src)
     /// Gets the character used to replace invalid characters.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public char EscapeChar
     {
         get => _escapeChar;
         set => Set(ref _escapeChar, value);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// AllowDriveLetter
     ///
@@ -104,14 +94,12 @@ public sealed class SafePath(string src)
     /// also be escaped.
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     public bool AllowDriveLetter
     {
         get => _allowDriveLetter;
         set => Set(ref _allowDriveLetter, value);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// AllowCurrentDirectory
     ///
@@ -129,14 +117,12 @@ public sealed class SafePath(string src)
     ///
     /// <see cref="AllowInactivation"/>
     ///
-    /* --------------------------------------------------------------------- */
     public bool AllowCurrentDirectory
     {
         get => _allowCurrentDirectory;
         set => Set(ref _allowCurrentDirectory, value);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// AllowParentDirectory
     ///
@@ -154,14 +140,12 @@ public sealed class SafePath(string src)
     ///
     /// <see cref="AllowInactivation"/>
     ///
-    /* --------------------------------------------------------------------- */
     public bool AllowParentDirectory
     {
         get => _allowParentDirectory;
         set => Set(ref _allowParentDirectory, value);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// AllowInactivation
     ///
@@ -178,14 +162,12 @@ public sealed class SafePath(string src)
     /// ignored when set to true.
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     public bool AllowInactivation
     {
         get => _allowInactivation;
         set => Set(ref _allowInactivation, value);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// AllowUnc
     ///
@@ -194,7 +176,6 @@ public sealed class SafePath(string src)
     /// which indicates the UNC path, is allowed.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public bool AllowUnc
     {
         get => _allowUnc;
@@ -205,7 +186,6 @@ public sealed class SafePath(string src)
 
     #region Constants
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SeparatorChar
     ///
@@ -213,10 +193,8 @@ public sealed class SafePath(string src)
     /// Gets the character that is used as the path separator.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public static char SeparatorChar => SeparatorChars.First();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SeparatorChars
     ///
@@ -224,14 +202,12 @@ public sealed class SafePath(string src)
     /// Gets the collection that may be used as the path separator.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public static IEnumerable<char> SeparatorChars { get; } =
     [
         Path.DirectorySeparatorChar,
         Path.AltDirectorySeparatorChar,
     ];
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CurrentDirectorySymbol
     ///
@@ -239,10 +215,8 @@ public sealed class SafePath(string src)
     /// Gets the value that indicates the current directory.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public static string CurrentDirectorySymbol => ".";
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ParentDirectorySymbol
     ///
@@ -250,10 +224,8 @@ public sealed class SafePath(string src)
     /// Gets the value that indicates the parent directory.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public static string ParentDirectorySymbol => "..";
 
-    /* --------------------------------------------------------------------- */
     ///
     /// UncSymbol
     ///
@@ -261,10 +233,8 @@ public sealed class SafePath(string src)
     /// Gets the value that indicates the UNC path.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public static string UncSymbol => @"\\";
 
-    /* --------------------------------------------------------------------- */
     ///
     /// InactivationSymbol
     ///
@@ -272,10 +242,8 @@ public sealed class SafePath(string src)
     /// Gets the value that indicates the service inactivation.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public static string InactivationSymbol => @"\\?\";
 
-    /* --------------------------------------------------------------------- */
     ///
     /// InvalidChars
     ///
@@ -284,10 +252,8 @@ public sealed class SafePath(string src)
     /// of a path.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public static IEnumerable<char> InvalidChars { get; } = Path.GetInvalidFileNameChars();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ReservedNames
     ///
@@ -295,13 +261,11 @@ public sealed class SafePath(string src)
     /// Gets the collection of names that is reserved by Windows.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public static IEnumerable<string> ReservedNames { get; } =
     [
         "CON",  "PRN",  "AUX",  "NUL",
         "COM0", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
         "LPT0", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
-        // Microsoft の命名規則で予約される上付き数字のデバイス名
         "COM¹", "COM²", "COM³",
         "LPT¹", "LPT²", "LPT³",
     ];
@@ -310,7 +274,6 @@ public sealed class SafePath(string src)
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Set
     ///
@@ -318,7 +281,6 @@ public sealed class SafePath(string src)
     /// Set the specified value to the specified field.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private void Set<T>(ref T field,T value)
     {
         if (EqualityComparer<T>.Default.Equals(field, value)) return;
@@ -326,7 +288,6 @@ public sealed class SafePath(string src)
         _obj = null;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// EscapeOnce
     ///
@@ -334,7 +295,6 @@ public sealed class SafePath(string src)
     /// Invokes the escape operation.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private EscapedObject EscapeOnce()
     {
         if (_obj is null)
@@ -349,13 +309,6 @@ public sealed class SafePath(string src)
                           .SkipWhile(s => !s.HasValue())
                           .Where((s, i) => !IsRemove(s, i))
                           .Select(Escape)
-                          // IsRemove は escape 前に判定するため、"..." / 空白のみ / ". ." の
-                          // ように末尾の空白・ピリオド除去 (Escape の TrimEnd) で空になる
-                          // セグメントが残る。空要素のまま結合すると "\a" (ルート付き) や
-                          // "\\x\y" (UNC 形式) になり、展開先外を指す、または展開が拒否されて
-                          // Save 全体が中断するため、escape 後に空のセグメントを除去する。
-                          // TrimEnd は末尾のピリオドを全て落とすので、ここで "." / ".." が
-                          // 新たに生じることはない。書き込み側の名前サニタイズも同じ経路。
                           .Where(s => s.HasValue())
                           .ToArray();
 
@@ -364,7 +317,6 @@ public sealed class SafePath(string src)
         return _obj;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Escape
     ///
@@ -372,7 +324,6 @@ public sealed class SafePath(string src)
     /// Invokes the escape operation.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private string Escape(string name, int index)
     {
         if (AllowDriveLetter && index == 0 && name.Length == 2 &&
@@ -386,7 +337,6 @@ public sealed class SafePath(string src)
         return IsReserved(dest) ? $"{EscapeChar}{dest}" : dest;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Combine
     ///
@@ -394,7 +344,6 @@ public sealed class SafePath(string src)
     /// Combines the specified paths.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private string Combine(PathKind kind, IEnumerable<string> parts)
     {
         var dest = parts.Join(SeparatorChar.ToString());
@@ -404,7 +353,6 @@ public sealed class SafePath(string src)
         return head.HasValue() ? $"{head}{dest}" : dest;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// IsRemove
     ///
@@ -412,17 +360,30 @@ public sealed class SafePath(string src)
     /// Determines whether the specified name will be removed.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private bool IsRemove(string name, int index)
     {
         if (!name.HasValue()) return true;
-        if (index == 0 && name == "?") return true;
+        if (index == 0 && name == "?" && HasInactivationPrefix()) return true;
         if (name == CurrentDirectorySymbol && !GetAllowCurrentDirectory()) return true;
         if (name == ParentDirectorySymbol && !GetAllowParentDirectory()) return true;
         return false;
     }
 
-    /* --------------------------------------------------------------------- */
+    ///
+    /// HasInactivationPrefix
+    ///
+    /// <summary>
+    /// Determines whether the source path begins with the "\\?\" prefix.
+    /// </summary>
+    ///
+    /// <remarks>
+    /// 「?」は接頭辞の一部であるときだけ取り除く。それ以外の「?」という名前は
+    /// 通常の無効文字として置換し、エントリを消さない。
+    /// </remarks>
+    ///
+    private bool HasInactivationPrefix() =>
+        Source.Replace('/', '\\').StartsWith(InactivationSymbol, StringComparison.Ordinal);
+
     ///
     /// IsReserved
     ///
@@ -430,18 +391,16 @@ public sealed class SafePath(string src)
     /// Determines whether the specified name is reserved.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static readonly IEqualityComparer<string> _reservedCmp =
         new LambdaEqualityComparer<string>((x, y) => x.FuzzyEquals(y));
 
     private static bool IsReserved(string src)
     {
         var index = src.IndexOf('.');
-        var name  = index < 0 ? src : src[..index];
+        var name  = (index < 0 ? src : src[..index]).TrimEnd(' ');
         return ReservedNames.Contains(name, _reservedCmp);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetAllowCurrentDirectory
     ///
@@ -454,10 +413,8 @@ public sealed class SafePath(string src)
     /// When AllowInactivation is enabled, it is disabled.
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     private bool GetAllowCurrentDirectory() => !AllowInactivation && AllowCurrentDirectory;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetAllowParentDirectory
     ///
@@ -470,10 +427,8 @@ public sealed class SafePath(string src)
     /// When AllowInactivation is enabled, it is disabled.
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     private bool GetAllowParentDirectory() => !AllowInactivation && AllowParentDirectory;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetAllowUnc
     ///
@@ -485,10 +440,8 @@ public sealed class SafePath(string src)
     /// When AllowInactivation is enabled, it is disabled.
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     private bool GetAllowUnc() => !AllowInactivation && AllowUnc;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// PathKind
     ///
@@ -496,7 +449,6 @@ public sealed class SafePath(string src)
     /// Specifies the path kind.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private enum PathKind
     {
         /// <summary>Normal path.</summary>
@@ -511,7 +463,6 @@ public sealed class SafePath(string src)
 
     #region EscapedObject
 
-    /* --------------------------------------------------------------------- */
     ///
     /// EscapedObject
     ///
@@ -523,10 +474,8 @@ public sealed class SafePath(string src)
     /// <param name="v">Collection of escaped names.</param>
     /// <param name="s">Escaped path.</param>
     ///
-    /* --------------------------------------------------------------------- */
     private class EscapedObject(PathKind k, IEnumerable<string> v, string s)
     {
-        /* ----------------------------------------------------------------- */
         ///
         /// Kind
         ///
@@ -534,10 +483,8 @@ public sealed class SafePath(string src)
         /// Gets the path kind.
         /// </summary>
         ///
-        /* ----------------------------------------------------------------- */
         public PathKind Kind { get; } = k;
 
-        /* ----------------------------------------------------------------- */
         ///
         /// Parts
         ///
@@ -545,10 +492,8 @@ public sealed class SafePath(string src)
         /// Gets the collection of escaped file or directory names.
         /// </summary>
         ///
-        /* ----------------------------------------------------------------- */
         public IEnumerable<string> Parts { get; } = v;
 
-        /* ----------------------------------------------------------------- */
         ///
         /// Value
         ///
@@ -561,7 +506,6 @@ public sealed class SafePath(string src)
         /// property and the prefix according to Kind.
         /// </remarks>
         ///
-        /* ----------------------------------------------------------------- */
         public string Value { get; } = s;
     }
 
