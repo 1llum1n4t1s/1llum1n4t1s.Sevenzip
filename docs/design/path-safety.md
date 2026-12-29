@@ -5,7 +5,7 @@
 - 書庫内パスを信頼せず、destination 外へ書かないことを優先する。`SafePath` は escape 後に空となるセグメント（`...`・空白のみ等）を除去し、rooted / UNC 形式を生成しない。
 - 名前のないエントリ（FNAME なし gzip を Stream から開いた場合など）には `[No name]`（2 件目以降 `[No name](n)`）を与え、何も出力せずに成功することを防ぐ。
 - 展開対象 index は native 呼び出し前に範囲検査し、filter は ordinal 比較を使う。
-- destination から対象までを `FILE_FLAG_OPEN_REPARSE_POINT` で開き、親ハンドルは `FILE_SHARE_DELETE` を許可せず操作完了まで保持する。検査後の junction / symlink 差し替えを拒否する。
+- destination から対象までを `FILE_FLAG_OPEN_REPARSE_POINT` で開き、親ハンドルは `FILE_SHARE_DELETE` を許可せず操作完了まで保持する。検査後の junction / symlink 差し替えを拒否する。属性・時刻の設定中は対象自体も同様に固定する（排他で開かれているか読み取りを拒否されている対象は固定できず、親の固定だけになる）。代償として展開先フォルダーには一覧表示の権限が必要。
 - 出力ファイルのハンドル取得直後（切り詰め前）に `GetFinalPathNameByHandle` で実体が root 配下か検証する。この競合時は展開先外に空ファイルが残りうる（既存ファイルは切り詰めない）。最終パスを取得できないファイルシステムでは fail-closed。
 
 ## 入力側
