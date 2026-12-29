@@ -19,7 +19,6 @@ using System;
 using System.Collections.Concurrent;
 namespace Cube.FileSystem.SevenZip.Tests;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Counter
 ///
@@ -27,12 +26,10 @@ namespace Cube.FileSystem.SevenZip.Tests;
 /// Provides functioality to count each report status synchronously.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 internal class Counter : IProgress<Report>
 {
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Results
     ///
@@ -40,7 +37,6 @@ internal class Counter : IProgress<Report>
     /// Gets the counting results.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public ConcurrentDictionary<ProgressState, int> Results { get; } = new()
     {
         [ProgressState.Prepare]  = 0,
@@ -54,7 +50,6 @@ internal class Counter : IProgress<Report>
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Report
     ///
@@ -62,7 +57,6 @@ internal class Counter : IProgress<Report>
     /// Reports the progress.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public void Report(Report value) => Results.AddOrUpdate(value.State, 1, (_, n) => n + 1);
 
     #endregion

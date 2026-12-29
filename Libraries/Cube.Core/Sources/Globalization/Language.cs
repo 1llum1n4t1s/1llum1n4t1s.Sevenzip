@@ -17,7 +17,6 @@
 /* ------------------------------------------------------------------------- */
 namespace Cube.Globalization;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Language
 ///
@@ -27,7 +26,6 @@ namespace Cube.Globalization;
 ///
 /// <seealso href="https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oe376/6c085406-a698-4e12-9d4d-c3b0ee3dbc4a" />
 ///
-/* ------------------------------------------------------------------------- */
 public enum Language
 {
     /// <summary>Same as the system locale</summary>

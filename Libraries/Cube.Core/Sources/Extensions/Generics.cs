@@ -17,7 +17,6 @@
 /* ------------------------------------------------------------------------- */
 namespace Cube.Generics.Extensions;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Methods
 ///
@@ -25,10 +24,8 @@ namespace Cube.Generics.Extensions;
 /// Provides extended methods of generic classes.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public static class Methods
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// TryCast
     ///
@@ -42,10 +39,8 @@ public static class Methods
     ///
     /// <returns>Cast object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static T TryCast<T>(this object src) => src.TryCast(default(T));
 
-    /* --------------------------------------------------------------------- */
     ///
     /// TryCast
     ///
@@ -62,6 +57,5 @@ public static class Methods
     ///
     /// <returns>Cast object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static T TryCast<T>(this object src, T error) => src is T dest ? dest : error;
 }

@@ -20,7 +20,6 @@ namespace Cube;
 
 #region IQuery<TSource, TValue>
 
-/* ------------------------------------------------------------------------- */
 ///
 /// IQuery
 ///
@@ -28,10 +27,8 @@ namespace Cube;
 /// Represents the query provider.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public interface IQuery<TSource, TValue>
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// Request
     ///
@@ -41,7 +38,6 @@ public interface IQuery<TSource, TValue>
     ///
     /// <param name="message">Message to request.</param>
     ///
-    /* --------------------------------------------------------------------- */
     void Request(QueryMessage<TSource, TValue> message);
 }
 
@@ -49,7 +45,6 @@ public interface IQuery<TSource, TValue>
 
 #region IQuery<TValue>
 
-/* ------------------------------------------------------------------------- */
 ///
 /// IQuery
 ///
@@ -57,14 +52,12 @@ public interface IQuery<TSource, TValue>
 /// Represents the query provider.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public interface IQuery<TValue> : IQuery<TValue, TValue> { }
 
 #endregion
 
 #region Query<TSource, TValue>
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Query
 ///
@@ -72,12 +65,10 @@ public interface IQuery<TValue> : IQuery<TValue, TValue> { }
 /// Represents the IQuery(TSource, TValue) implementation.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public class Query<TSource, TValue> : IQuery<TSource, TValue>
 {
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Query
     ///
@@ -88,10 +79,8 @@ public class Query<TSource, TValue> : IQuery<TSource, TValue>
     ///
     /// <param name="callback">Callback function.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public Query(Action<QueryMessage<TSource, TValue>> callback) : this(callback, Dispatcher.Vanilla) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Query
     ///
@@ -103,14 +92,12 @@ public class Query<TSource, TValue> : IQuery<TSource, TValue>
     /// <param name="callback">Callback function.</param>
     /// <param name="dispatcher">Dispatcher object.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public Query(Action<QueryMessage<TSource, TValue>> callback, Dispatcher dispatcher)
     {
         _dispatcher = dispatcher;
         _callback   = callback ?? throw new ArgumentNullException(nameof(callback));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Request
     ///
@@ -120,7 +107,6 @@ public class Query<TSource, TValue> : IQuery<TSource, TValue>
     ///
     /// <param name="message">Message to request.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public void Request(QueryMessage<TSource, TValue> message) =>
         _dispatcher.Invoke(() => _callback(message));
 
@@ -136,7 +122,6 @@ public class Query<TSource, TValue> : IQuery<TSource, TValue>
 
 #region Query<TValue>
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Query
 ///
@@ -144,10 +129,8 @@ public class Query<TSource, TValue> : IQuery<TSource, TValue>
 /// Represents the IQuery(TValue) implementation.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public class Query<TValue> : Query<TValue, TValue>, IQuery<TValue>
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// Query
     ///
@@ -158,10 +141,8 @@ public class Query<TValue> : Query<TValue, TValue>, IQuery<TValue>
     ///
     /// <param name="callback">Callback function.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public Query(Action<QueryMessage<TValue, TValue>> callback) : base(callback) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Query
     ///
@@ -173,7 +154,6 @@ public class Query<TValue> : Query<TValue, TValue>, IQuery<TValue>
     /// <param name="callback">Callback function.</param>
     /// <param name="dispatcher">Dispatcher object.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public Query(Action<QueryMessage<TValue, TValue>> callback, Dispatcher dispatcher) :
         base(callback, dispatcher) { }
 }
@@ -182,7 +162,6 @@ public class Query<TValue> : Query<TValue, TValue>, IQuery<TValue>
 
 #region OnceQuery<TSource, TValue>
 
-/* ------------------------------------------------------------------------- */
 ///
 /// OnceQuery
 ///
@@ -191,12 +170,10 @@ public class Query<TValue> : Query<TValue, TValue>, IQuery<TValue>
 /// once.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public class OnceQuery<TSource, TValue> : IQuery<TSource, TValue>
 {
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// OnceQuery
     ///
@@ -207,10 +184,8 @@ public class OnceQuery<TSource, TValue> : IQuery<TSource, TValue>
     ///
     /// <param name="callback">Callback function.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public OnceQuery(Action<QueryMessage<TSource, TValue>> callback) : this(callback, Dispatcher.Vanilla) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// OnceQuery
     ///
@@ -222,14 +197,12 @@ public class OnceQuery<TSource, TValue> : IQuery<TSource, TValue>
     /// <param name="callback">Callback function.</param>
     /// <param name="dispatcher">Dispatcher object.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public OnceQuery(Action<QueryMessage<TSource, TValue>> callback, Dispatcher dispatcher)
     {
         _dispatcher = dispatcher;
         _callback  = new(callback) { IgnoreTwice = false };
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Request
     ///
@@ -243,7 +216,6 @@ public class OnceQuery<TSource, TValue> : IQuery<TSource, TValue>
     /// Occurs when called twice.
     /// </exception>
     ///
-    /* --------------------------------------------------------------------- */
     public void Request(QueryMessage<TSource, TValue> message) =>
         _dispatcher.Invoke(() => _callback.Invoke(message));
 
@@ -259,7 +231,6 @@ public class OnceQuery<TSource, TValue> : IQuery<TSource, TValue>
 
 #region OnceQuery<TValue>
 
-/* ------------------------------------------------------------------------- */
 ///
 /// OnceQuery
 ///
@@ -267,10 +238,8 @@ public class OnceQuery<TSource, TValue> : IQuery<TSource, TValue>
 /// Represents the IQuery(TValue) implementation that allows only once.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public class OnceQuery<TValue> : OnceQuery<TValue, TValue>, IQuery<TValue>
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// OnceQuery
     ///
@@ -281,10 +250,8 @@ public class OnceQuery<TValue> : OnceQuery<TValue, TValue>, IQuery<TValue>
     ///
     /// <param name="callback">Callback function.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public OnceQuery(Action<QueryMessage<TValue, TValue>> callback) : base(callback) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// OnceQuery
     ///
@@ -296,7 +263,6 @@ public class OnceQuery<TValue> : OnceQuery<TValue, TValue>, IQuery<TValue>
     /// <param name="callback">Callback function.</param>
     /// <param name="dispatcher">Dispatcher object.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public OnceQuery(Action<QueryMessage<TValue, TValue>> callback, Dispatcher dispatcher) :
         base(callback, dispatcher) { }
 }

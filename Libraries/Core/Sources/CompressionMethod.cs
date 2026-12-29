@@ -18,7 +18,6 @@
 /* ------------------------------------------------------------------------- */
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// CompressionMethod
 ///
@@ -26,7 +25,6 @@ namespace Cube.FileSystem.SevenZip;
 /// Specifies compression methods.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public enum CompressionMethod
 {
     /// <summary>Copy</summary>

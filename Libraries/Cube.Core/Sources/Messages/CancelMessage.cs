@@ -17,7 +17,6 @@
 /* ------------------------------------------------------------------------- */
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// CancelMessage
 ///
@@ -25,12 +24,10 @@ namespace Cube;
 /// Represents the common message with a value and cancel status.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public class CancelMessage<TValue> : Message<TValue>
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CancelMessage
     ///
@@ -38,10 +35,8 @@ public class CancelMessage<TValue> : Message<TValue>
     /// Initializes a new instance of the CancelMessage class.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public CancelMessage() : this($"{typeof(TValue).Name} CancelMessage") { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CancelMessage
     ///
@@ -52,14 +47,12 @@ public class CancelMessage<TValue> : Message<TValue>
     ///
     /// <param name="text">Message text.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public CancelMessage(string text) : base(text) { }
 
     #endregion
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Cancel
     ///
@@ -67,7 +60,6 @@ public class CancelMessage<TValue> : Message<TValue>
     /// Gets or sets a value indicating whether to cancel the operation.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public bool Cancel { get; set; }
 
     #endregion

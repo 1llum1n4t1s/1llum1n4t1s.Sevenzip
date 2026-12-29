@@ -22,7 +22,6 @@ using System.Collections.Specialized;
 using System.Linq;
 namespace Cube.Collections;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// OrderedDictionary
 ///
@@ -30,14 +29,12 @@ namespace Cube.Collections;
 /// Represents a dictionary that preserves the insertion order.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class OrderedDictionary<TKey, TValue> :
     EnumerableBase<KeyValuePair<TKey, TValue>>, IDictionary<TKey, TValue>
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// OrderedDictionary
     ///
@@ -46,10 +43,8 @@ public class OrderedDictionary<TKey, TValue> :
     /// class.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public OrderedDictionary() : this(null) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// OrderedDictionary
     ///
@@ -60,7 +55,6 @@ public class OrderedDictionary<TKey, TValue> :
     ///
     /// <param name="cp">Collection to be copied.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public OrderedDictionary(IDictionary<TKey, TValue> cp)
     {
         if (cp is null) return;
@@ -71,7 +65,6 @@ public class OrderedDictionary<TKey, TValue> :
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Count
     ///
@@ -79,10 +72,8 @@ public class OrderedDictionary<TKey, TValue> :
     /// Gets the number of key/values pairs.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public int Count => _core.Count;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// IsReadOnly
     ///
@@ -91,10 +82,8 @@ public class OrderedDictionary<TKey, TValue> :
     /// collection is read-only.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public bool IsReadOnly => false;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Item(TKey)
     ///
@@ -102,7 +91,6 @@ public class OrderedDictionary<TKey, TValue> :
     /// Gets or sets the value with the specified key.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public TValue this[TKey key]
     {
         get
@@ -120,7 +108,6 @@ public class OrderedDictionary<TKey, TValue> :
         }
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Item(int)
     ///
@@ -128,7 +115,6 @@ public class OrderedDictionary<TKey, TValue> :
     /// Gets or sets the value at the specified index.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public TValue this[int index]
     {
         get
@@ -144,7 +130,6 @@ public class OrderedDictionary<TKey, TValue> :
         }
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Keys
     ///
@@ -153,10 +138,8 @@ public class OrderedDictionary<TKey, TValue> :
     /// OrderedDictionary(TKey, TValue) collection.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public ICollection<TKey> Keys => _core.Keys.Cast<TKey>().ToList().AsReadOnly();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Values
     ///
@@ -165,14 +148,12 @@ public class OrderedDictionary<TKey, TValue> :
     /// OrderedDictionary(TKey, TValue) collection.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public ICollection<TValue> Values => _core.Values.Cast<TValue>().ToList().AsReadOnly();
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Contains
     ///
@@ -190,11 +171,9 @@ public class OrderedDictionary<TKey, TValue> :
     /// item; otherwise, false.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public bool Contains(KeyValuePair<TKey, TValue> item) =>
         item.Key is not null && ContainsKey(item.Key) && _core[item.Key].Equals(item.Value);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ContainsKey
     ///
@@ -212,10 +191,8 @@ public class OrderedDictionary<TKey, TValue> :
     /// element with the specified key; otherwise, false.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public bool ContainsKey(TKey key) => _core.Contains(key);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Add
     ///
@@ -227,10 +204,8 @@ public class OrderedDictionary<TKey, TValue> :
     ///
     /// <param name="item">Key/value pair of the entry to add.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public void Add(KeyValuePair<TKey, TValue> item) => Add(item.Key, item.Value);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Add
     ///
@@ -243,14 +218,12 @@ public class OrderedDictionary<TKey, TValue> :
     /// <param name="key">Key of the entry to add.</param>
     /// <param name="value">Value of the entry to add. </param>
     ///
-    /* --------------------------------------------------------------------- */
     public void Add(TKey key, TValue value)
     {
         if (Equals(key, default(TKey))) throw new ArgumentNullException(nameof(key));
         _core.Add(key, value);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Remove
     ///
@@ -265,7 +238,6 @@ public class OrderedDictionary<TKey, TValue> :
     /// true for success; otherwise, false.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public bool Remove(KeyValuePair<TKey, TValue> item)
     {
         if (!Contains(item)) return false;
@@ -273,7 +245,6 @@ public class OrderedDictionary<TKey, TValue> :
         return true;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Remove
     ///
@@ -288,7 +259,6 @@ public class OrderedDictionary<TKey, TValue> :
     /// true for success; otherwise, false.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public bool Remove(TKey key)
     {
         if (!ContainsKey(key)) return false;
@@ -296,7 +266,6 @@ public class OrderedDictionary<TKey, TValue> :
         return true;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Clear
     ///
@@ -305,10 +274,8 @@ public class OrderedDictionary<TKey, TValue> :
     /// collection.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public void Clear() => _core.Clear();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CopyTo
     ///
@@ -320,7 +287,6 @@ public class OrderedDictionary<TKey, TValue> :
     /// <param name="dest">One-dimensional array object to copy to.</param>
     /// <param name="offset">Index in array at which copying begins.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public void CopyTo(KeyValuePair<TKey, TValue>[] dest, int offset)
     {
         ArgumentNullException.ThrowIfNull(dest);
@@ -331,7 +297,6 @@ public class OrderedDictionary<TKey, TValue> :
         foreach (var item in this) dest[index++] = item;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// TryGetValue
     ///
@@ -351,7 +316,6 @@ public class OrderedDictionary<TKey, TValue> :
     /// with the specified key; otherwise, false.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public bool TryGetValue(TKey key, out TValue dest)
     {
         // ReSharper disable once ConditionIsAlwaysTrueOrFalse
@@ -360,7 +324,6 @@ public class OrderedDictionary<TKey, TValue> :
         return result;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetEnumerator
     ///
@@ -372,7 +335,6 @@ public class OrderedDictionary<TKey, TValue> :
     /// Enumerator that can be used to iterate through the collection.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public override IEnumerator<KeyValuePair<TKey, TValue>> GetEnumerator()
     {
         foreach (DictionaryEntry e in _core)
@@ -383,7 +345,6 @@ public class OrderedDictionary<TKey, TValue> :
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Dispose
     ///
@@ -397,7 +358,6 @@ public class OrderedDictionary<TKey, TValue> :
     /// false to release only unmanaged resources.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected override void Dispose(bool disposing)
     {
         if (disposing) _core.Clear();

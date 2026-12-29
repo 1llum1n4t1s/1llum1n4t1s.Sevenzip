@@ -21,7 +21,6 @@ namespace Cube;
 
 #region CollectionEventArgs
 
-/* ------------------------------------------------------------------------- */
 ///
 /// CollectionEventArgs
 ///
@@ -30,13 +29,11 @@ namespace Cube;
 /// or CollectionEventArgs(T) classes.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public static class CollectionEventArgs
 {
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Create
     ///
@@ -47,10 +44,8 @@ public static class CollectionEventArgs
     ///
     /// <param name="value">Value to use for the event.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public static CollectionEventArgs<T> Create<T>(IEnumerable<T> value) => new(value);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Create
     ///
@@ -64,7 +59,6 @@ public static class CollectionEventArgs
     /// true to cancel the event; otherwise, false.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     public static CollectionCancelEventArgs<T> Create<T>(IEnumerable<T> value, bool cancel) =>
         new(value, cancel);
 
@@ -75,7 +69,6 @@ public static class CollectionEventArgs
 
 #region CollectionEventArgs<T>
 
-/* ------------------------------------------------------------------------- */
 ///
 /// CollectionEventArgs(T)
 ///
@@ -85,7 +78,6 @@ public static class CollectionEventArgs
 ///
 /// <param name="value">Value to use for the event.</param>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class CollectionEventArgs<T>(IEnumerable<T> value) : ValueEventArgs<IEnumerable<T>>(value);
 
@@ -93,7 +85,6 @@ public class CollectionEventArgs<T>(IEnumerable<T> value) : ValueEventArgs<IEnum
 
 #region CollectionCancelEventArgs<T>
 
-/* ------------------------------------------------------------------------- */
 ///
 /// CollectionCancelEventArgs(T)
 ///
@@ -102,13 +93,11 @@ public class CollectionEventArgs<T>(IEnumerable<T> value) : ValueEventArgs<IEnum
 /// IEnumerable(T).
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class CollectionCancelEventArgs<T> : ValueCancelEventArgs<IEnumerable<T>>
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CollectionCancelEventArgs
     ///
@@ -120,10 +109,8 @@ public class CollectionCancelEventArgs<T> : ValueCancelEventArgs<IEnumerable<T>>
     ///
     /// <param name="value">Value to use for the event.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public CollectionCancelEventArgs(IEnumerable<T> value) : this(value, false) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CollectionCancelEventArgs
     ///
@@ -137,7 +124,6 @@ public class CollectionCancelEventArgs<T> : ValueCancelEventArgs<IEnumerable<T>>
     /// true to cancel the event; otherwise, false.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     public CollectionCancelEventArgs(IEnumerable<T> value, bool cancel) : base(value, cancel) { }
 
     #endregion
@@ -147,7 +133,6 @@ public class CollectionCancelEventArgs<T> : ValueCancelEventArgs<IEnumerable<T>>
 
 #region CollectionEventHandlers
 
-/* ------------------------------------------------------------------------- */
 ///
 /// CollectionEventHandler(T)
 ///
@@ -155,12 +140,10 @@ public class CollectionCancelEventArgs<T> : ValueCancelEventArgs<IEnumerable<T>>
 /// Represents the method to invoke an event.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [Serializable]
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public delegate void CollectionEventHandler<T>(object sender, CollectionEventArgs<T> e);
 
-/* ------------------------------------------------------------------------- */
 ///
 /// CollectionCancelEventHandler(T)
 ///
@@ -168,7 +151,6 @@ public delegate void CollectionEventHandler<T>(object sender, CollectionEventArg
 /// Represents the method to invoke an event.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [Serializable]
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public delegate void CollectionCancelEventHandler<T>(object sender, CollectionCancelEventArgs<T> e);

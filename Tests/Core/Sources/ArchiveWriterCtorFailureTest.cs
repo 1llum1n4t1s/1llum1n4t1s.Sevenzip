@@ -24,7 +24,6 @@ using System.Linq;
 using System.Runtime.InteropServices;
 namespace Cube.FileSystem.SevenZip.Tests;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ArchiveWriterCtorFailureTest
 ///
@@ -36,13 +35,11 @@ namespace Cube.FileSystem.SevenZip.Tests;
 /// GC までリークしていた (ArchiveReaderCtorFailureTest の Writer 版)。
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [TestFixture]
 internal class ArchiveWriterCtorFailureTest : FileFixture
 {
     #region Tests
 
-    /* --------------------------------------------------------------------- */
     ///
     /// UnknownFormat_ThrowsUnknownFormatException
     ///
@@ -52,7 +49,6 @@ internal class ArchiveWriterCtorFailureTest : FileFixture
     /// (ArchiveReader と同じ早期検証)。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void UnknownFormat_ThrowsUnknownFormatException()
     {
@@ -62,7 +58,6 @@ internal class ArchiveWriterCtorFailureTest : FileFixture
         );
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// UnsupportedFormat_DoesNotCrashFinalizerThread
     ///
@@ -73,7 +68,6 @@ internal class ArchiveWriterCtorFailureTest : FileFixture
     /// finalizer 自体が登録解除されている。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void UnsupportedFormat_DoesNotCrashFinalizerThread()
     {
@@ -91,7 +85,6 @@ internal class ArchiveWriterCtorFailureTest : FileFixture
                 );
             }
 
-            // 孤児が残っていれば finalizer がここで走る。
             for (var i = 0; i < 3; i++)
             {
                 GC.Collect();
@@ -103,7 +96,6 @@ internal class ArchiveWriterCtorFailureTest : FileFixture
         Assert.That(unhandled, Is.Empty);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SupportedFormat_StillWorks
     ///
@@ -113,11 +105,9 @@ internal class ArchiveWriterCtorFailureTest : FileFixture
     /// ライブラリ参照カウントが壊れていないことも兼ねて検証する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void SupportedFormat_StillWorks()
     {
-        // 直前の失敗 (孤児化ケース) の後でも正常に圧縮できる
         Assert.That(
             () => { using var w = new ArchiveWriter(Format.Rar); },
             Throws.TypeOf<COMException>().With.Property(nameof(COMException.HResult)).EqualTo(ClassNotAvailable)
@@ -138,7 +128,6 @@ internal class ArchiveWriterCtorFailureTest : FileFixture
 
     #region Fields
 
-    // CLASS_E_CLASSNOTAVAILABLE: 7z.dll が書き込み用のクラスを提供しない形式 (Rar など)。
     private const int ClassNotAvailable = unchecked((int)0x80040111);
 
     #endregion

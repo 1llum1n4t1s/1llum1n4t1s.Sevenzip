@@ -22,7 +22,6 @@ using System.Linq;
 using System.Runtime.ExceptionServices;
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// DisposableContainer
 ///
@@ -31,12 +30,10 @@ namespace Cube;
 /// at once.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public class DisposableContainer : DisposableBase
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// DisposableContainer
     ///
@@ -44,10 +41,8 @@ public class DisposableContainer : DisposableBase
     /// Initializes a new instance of the DisposableContainer class.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public DisposableContainer() { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// DisposableContainer
     ///
@@ -58,10 +53,8 @@ public class DisposableContainer : DisposableBase
     ///
     /// <param name="src">IDisposable object.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public DisposableContainer(IDisposable src) => Add(src);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// DisposableContainer
     ///
@@ -73,14 +66,12 @@ public class DisposableContainer : DisposableBase
     /// <param name="src">IDisposable object.</param>
     /// <param name="more">IDisposable objects.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public DisposableContainer(IDisposable src, params IDisposable[] more) => Add(src, more);
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Contains
     ///
@@ -92,10 +83,8 @@ public class DisposableContainer : DisposableBase
     ///
     /// <returns>true for included.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public bool Contains(IDisposable src) => _core.Contains(src);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Add
     ///
@@ -110,14 +99,12 @@ public class DisposableContainer : DisposableBase
     /// method of the specified object will be invoked immediately.
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     public void Add(IDisposable src)
     {
         if (Disposed) src.Dispose();
         else _core.Enqueue(src);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Add
     ///
@@ -133,14 +120,12 @@ public class DisposableContainer : DisposableBase
     /// method of the specified object will be invoked immediately.
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     public void Add(IDisposable src, params IDisposable[] more)
     {
         Add(src);
         foreach (var e in more) Add(e);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Add
     ///
@@ -152,10 +137,8 @@ public class DisposableContainer : DisposableBase
     /// Action to be invoked when disposing.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     public void Add(Action action) => Add(Disposable.Create(action));
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Dispose
     ///
@@ -168,7 +151,6 @@ public class DisposableContainer : DisposableBase
     /// マネージドリソースを明示的に解放する場合は true。
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected override void Dispose(bool disposing)
     {
         if (!disposing) return;

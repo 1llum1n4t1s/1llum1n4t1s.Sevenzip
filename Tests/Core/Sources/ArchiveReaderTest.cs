@@ -26,7 +26,6 @@ using System.Linq;
 using System.Text;
 namespace Cube.FileSystem.SevenZip.Tests;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ArchiveReaderTest
 ///
@@ -34,13 +33,11 @@ namespace Cube.FileSystem.SevenZip.Tests;
 /// Tests the ArchiveReader class.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [TestFixture]
 internal class ArchiveReaderTest : FileFixture
 {
     #region Tests
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Extract
     ///
@@ -58,7 +55,6 @@ internal class ArchiveReaderTest : FileFixture
     /// 明示指定してロケール非依存にする (TestCases のコメント参照)。
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     [TestCaseSource(nameof(TestCases))]
     public void Extract(string filename, string password, CodePage codePage = CodePage.Oem) => RunPasswordCase(password, () =>
     {
@@ -71,7 +67,6 @@ internal class ArchiveReaderTest : FileFixture
         Assert.That(Observe(dest, filename), Is.EqualTo(Expect(filename)));
     }, $"{filename}, {password}");
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Extract_Lite
     ///
@@ -84,7 +79,6 @@ internal class ArchiveReaderTest : FileFixture
     /// been completed successfully by the number of decompressed files.
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     [TestCaseSource(nameof(LiteCases))]
     public int Extract_Lite(string filename)
     {
@@ -97,7 +91,6 @@ internal class ArchiveReaderTest : FileFixture
         return cnt.Results[ProgressState.Success];
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Test_Lite
     ///
@@ -106,7 +99,6 @@ internal class ArchiveReaderTest : FileFixture
     /// アーカイブを、展開せずにテストモードで検査できることを確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [TestCaseSource(nameof(LiteArchives))]
     public void Test_Lite(string filename)
     {
@@ -114,7 +106,6 @@ internal class ArchiveReaderTest : FileFixture
         Assert.That(() => obj.Test(), Throws.Nothing);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Test
     ///
@@ -129,7 +120,6 @@ internal class ArchiveReaderTest : FileFixture
     /// <see cref="Extract"/> と共有しているため同じシグネチャを持つ。
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     [TestCaseSource(nameof(TestCases))]
     public void Test(string filename, string password, CodePage codePage = CodePage.Oem) => RunPasswordCase(password, () => {
         var src = GetSource(filename);
@@ -137,7 +127,6 @@ internal class ArchiveReaderTest : FileFixture
         archive.Test();
     }, $"{filename}, {password}");
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Extract_ZipSlipWin
     ///
@@ -157,7 +146,6 @@ internal class ArchiveReaderTest : FileFixture
     /// (destDir の親を含む) と (2) 漏洩先の絶対パスの状態を比較する。
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     [TestCase("ZipSlipWin.zip")]
     [TestCase("ZipSlipWin.tar")]
     public void Extract_ZipSlipWin(string filename)
@@ -167,7 +155,6 @@ internal class ArchiveReaderTest : FileFixture
         var destFull = Path.GetFullPath(dest);
         var escaped  = Path.Combine(Path.GetPathRoot(destFull), "Temp", "evil.txt");
 
-        // destDir とその祖先は展開で作られる正当なエントリなので、比較前に作っておく
         Directory.CreateDirectory(destFull);
         var outsideBefore = SnapshotOutside(Results, destFull);
         var escapedBefore = Stat(escaped);
@@ -177,11 +164,6 @@ internal class ArchiveReaderTest : FileFixture
             archive.Save(dest);
         }
 
-        // 漏洩の有無を 1 つの値へまとめて比べる。
-        //   Outside     … destDir 外 (親ディレクトリ以上) に作られた・変更されたエントリ
-        //   Escaped     … 書庫の生エントリ名が指す漏洩先が作られた・変更されたか
-        //   NotInside   … destDir 配下に収まっていない展開済みファイル
-        //   GoodKept    … 既知の良性ファイル good.txt が名前変更なく残っているか
         var outsideAfter = SnapshotOutside(Results, destFull);
         var files = Io.GetFiles(dest, "*", SearchOption.AllDirectories);
 
@@ -193,7 +175,6 @@ internal class ArchiveReaderTest : FileFixture
         ), Is.EqualTo(new Leak(string.Empty, false, string.Empty, true)));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Extract_SampleUnixSjis
     ///
@@ -208,7 +189,6 @@ internal class ArchiveReaderTest : FileFixture
     /// 自動検出されていたが、本家切り替えに伴い明示的な指定が必須となった。
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void Extract_SampleUnixSjis()
     {
@@ -221,7 +201,6 @@ internal class ArchiveReaderTest : FileFixture
         Assert.That(Observe(dest, "SampleUnixSjis.zip"), Is.EqualTo(Expect("SampleUnixSjis.zip")));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Extract_WithCodePage
     ///
@@ -230,7 +209,6 @@ internal class ArchiveReaderTest : FileFixture
     /// 日本語のエントリ名がそのまま復元されることを確認する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [TestCase(CodePage.Utf8)]
     [TestCase(CodePage.Japanese)]
     public void Extract_WithCodePage(CodePage cp)
@@ -242,14 +220,12 @@ internal class ArchiveReaderTest : FileFixture
 
         Io.Copy(GetSource("Sample.txt"), src, true);
 
-        // Writer 側で同じ CodePage を指定して ZIP を作成
         using (var writer = new ArchiveWriter(Format.Zip, new() { CodePage = cp }))
         {
             writer.Add(src);
             writer.Save(zip);
         }
 
-        // Reader 側で CodePage を指定して開き、展開された名前を確認する
         using (var reader = new ArchiveReader(zip, "", new() { CodePage = cp })) reader.Save(dest);
 
         Assert.That(Directory.EnumerateFileSystemEntries(dest, "*", SearchOption.AllDirectories)
@@ -257,7 +233,6 @@ internal class ArchiveReaderTest : FileFixture
             Is.EqualTo(new[] { name }));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Items_ExplicitCodePage_ReadsExpectedNames
     ///
@@ -282,14 +257,12 @@ internal class ArchiveReaderTest : FileFixture
     /// </para>
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     [TestCase("SampleComma.zip", CodePage.Japanese)]
     [TestCase("SampleKanji.zip", CodePage.Japanese)]
     [TestCase("SampleMac.zip",   CodePage.Utf8)]
     public void Items_ExplicitCodePage_ReadsExpectedNames(string filename, CodePage correct) =>
         Assert.That(ItemNames(GetSource(filename), correct), Is.EqualTo(AnswerNames(filename)));
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Items_WrongCodePage_DoesNotReadExpectedNames
     ///
@@ -298,7 +271,6 @@ internal class ArchiveReaderTest : FileFixture
     /// 得られる場合は CodePage 指定が無視されており、ホストのロケール依存が残っている。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [TestCase("SampleComma.zip", CodePage.Utf8)]
     [TestCase("SampleKanji.zip", CodePage.Utf8)]
     [TestCase("SampleMac.zip",   CodePage.Japanese)]
@@ -309,7 +281,6 @@ internal class ArchiveReaderTest : FileFixture
 
     #region TestCases
 
-    /* --------------------------------------------------------------------- */
     ///
     /// TestCases
     ///
@@ -317,7 +288,6 @@ internal class ArchiveReaderTest : FileFixture
     /// Gets the test cases.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public static IEnumerable<TestCaseData> TestCases
     {
         get
@@ -327,18 +297,10 @@ internal class ArchiveReaderTest : FileFixture
             yield return new TestCaseData("SampleReadOnly.zip", "");
             yield return new TestCaseData("SampleVolume.zip", "");
             yield return new TestCaseData("SampleVolume.rar.001", "");
-            // 以下 3 件は UTF-8 フラグ (bit11) が立っていない非 ASCII 名を含むため、
-            // CodePage を明示しないと OS の非 Unicode プログラム用コードページ依存になる
-            // (ja-JP では通るが en-US runner では文字化けして期待パスが見つからない)。
-            // 実体のエンコーディングは各アーカイブの生バイト列から判定した:
-            //   SampleComma.zip / SampleKanji.zip … cp932 でのみデコード可 → Japanese
-            //   SampleMac.zip                     … utf-8 でのみデコード可 (NFD) → Utf8
             yield return new TestCaseData("SampleComma.zip", "", CodePage.Japanese);
             yield return new TestCaseData("SampleMac.zip", "", CodePage.Utf8);
-            // SampleUtf8.zip は非 ASCII エントリに bit11 が立っているので指定不要。
             yield return new TestCaseData("SampleUtf8.zip", "");
             yield return new TestCaseData("SampleKanji.zip", "", CodePage.Japanese);
-            // SampleUnixSjis.zip は CodePage 指定が必須のため Extract_SampleUnixSjis で個別に扱う。
             yield return new TestCaseData("Sample 2018.02.13.zip", "");
             yield return new TestCaseData("Sample..DoubleDot.zip", "");
             yield return new TestCaseData("Sample.tar", "");
@@ -375,13 +337,9 @@ internal class ArchiveReaderTest : FileFixture
             yield return new TestCaseData("InvalidReserved.zip", "");
             yield return new TestCaseData("ZipSlip.zip", "");
             yield return new TestCaseData("ZipSlip.tar", "");
-            // ZipSlipWin.{zip,tar} は 26.00 がサニタイズ後のファイル名を
-            // Private Use Area (U+F02F/U+F05C) にエスケープするため期待値と一致しない。
-            // destDir 外への漏洩防止のみを Extract_ZipSlipWin で検証する。
         }
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// LiteCases
     ///
@@ -390,11 +348,9 @@ internal class ArchiveReaderTest : FileFixture
     /// extracted files.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public static IEnumerable<TestCaseData> LiteCases => s_lite
         .Select(e => new TestCaseData(e.Name).Returns(e.Count));
 
-    /* --------------------------------------------------------------------- */
     ///
     /// LiteArchives
     ///
@@ -402,7 +358,6 @@ internal class ArchiveReaderTest : FileFixture
     /// Gets the archive names of <see cref="LiteCases"/>.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public static IEnumerable<string> LiteArchives => s_lite.Select(e => e.Name);
 
     private static readonly (string Name, int Count)[] s_lite =
@@ -421,7 +376,6 @@ internal class ArchiveReaderTest : FileFixture
 
     #region Others
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Expected
     ///
@@ -429,14 +383,12 @@ internal class ArchiveReaderTest : FileFixture
     /// Represents the expected values.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private class Expected
     {
         public long Length { get; set; }
         public uint Crc { get; set; }
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Extracted
     ///
@@ -445,10 +397,8 @@ internal class ArchiveReaderTest : FileFixture
     /// 長さ -1・日時なしで表す。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private sealed record Extracted(string Name, long Length, uint Crc, bool Stamped);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Leak
     ///
@@ -456,10 +406,8 @@ internal class ArchiveReaderTest : FileFixture
     /// zip-slip の漏洩の有無をまとめた観測値。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private sealed record Leak(string Outside, bool Escaped, string NotInside, bool GoodKept);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Expect
     ///
@@ -467,12 +415,10 @@ internal class ArchiveReaderTest : FileFixture
     /// 期待 CSV から、全エントリが日時を持って展開された場合の期待値を作成する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private IList<Extracted> Expect(string filename) => GetAnswer(filename)
         .Select(e => new Extracted(e.Key, e.Value.Length, e.Value.Crc, true))
         .ToList();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Observe
     ///
@@ -487,7 +433,6 @@ internal class ArchiveReaderTest : FileFixture
     /// CRC-16 で比較する。
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     private IList<Extracted> Observe(string dest, string filename) => GetAnswer(filename).Select(cmp =>
     {
         var fi = FindEntity(dest, cmp.Key);
@@ -507,7 +452,6 @@ internal class ArchiveReaderTest : FileFixture
         return new Extracted(cmp.Key, fi.Length, crc, stamped);
     }).ToList();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ItemNames
     ///
@@ -516,7 +460,6 @@ internal class ArchiveReaderTest : FileFixture
     /// 昇順で返す (NFD 格納の SampleMac に備える)。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static IList<string> ItemNames(string src, CodePage codePage)
     {
         using var reader = new ArchiveReader(src, "", new() { CodePage = codePage });
@@ -526,7 +469,6 @@ internal class ArchiveReaderTest : FileFixture
                      .ToList();
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// AnswerNames
     ///
@@ -534,13 +476,11 @@ internal class ArchiveReaderTest : FileFixture
     /// 期待 CSV のエントリ名を、NFC へ正規化して昇順で返す。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private IList<string> AnswerNames(string filename) => GetAnswer(filename).Keys
         .Select(e => e.Normalize(NormalizationForm.FormC))
         .Order(StringComparer.Ordinal)
         .ToList();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetAnswer
     ///
@@ -548,7 +488,6 @@ internal class ArchiveReaderTest : FileFixture
     /// Gets the expected results of the specified archive.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private IDictionary<string, Expected> GetAnswer(string filename)
     {
         var src = GetSource("Expected", $"{filename}.txt");
@@ -566,7 +505,6 @@ internal class ArchiveReaderTest : FileFixture
         return dest;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// FindEntity
     ///
@@ -577,7 +515,6 @@ internal class ArchiveReaderTest : FileFixture
     /// フォールバック検索する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static Entity FindEntity(string dest, string key)
     {
         var fi = new Entity(Io.Combine(dest, key));
@@ -590,7 +527,6 @@ internal class ArchiveReaderTest : FileFixture
             if (alt.Exists) return alt;
         }
 
-        // どの形式でも見つからなかった場合はオリジナルのキーで返し、呼び出し側で Assert を失敗させる。
         return fi;
     }
 
@@ -633,7 +569,6 @@ internal class ArchiveReaderTest : FileFixture
         return fields;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SnapshotOutside
     ///
@@ -646,7 +581,6 @@ internal class ArchiveReaderTest : FileFixture
     /// 再解析ポイントは辿らない (他テストが残した junction 経由で外部を走査しない)。
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     private static HashSet<string> SnapshotOutside(string root, string exclude)
     {
         var prefix  = exclude.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
@@ -660,13 +594,10 @@ internal class ArchiveReaderTest : FileFixture
             .EnumerateFileSystemInfos("*", options)
             .Where(e => !e.FullName.Equals(exclude, StringComparison.OrdinalIgnoreCase) &&
                         !e.FullName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            // ディレクトリは存在だけを比較する。列挙で得るディレクトリの更新日時は親の
-            // インデックス由来で遅延更新されるため、直前の他テストの書き込みで揺れる。
             .Select(e => e is FileInfo f ? $"{f.FullName}|{f.Length}|{f.LastWriteTimeUtc.Ticks}" : e.FullName)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Stat
     ///
@@ -674,14 +605,12 @@ internal class ArchiveReaderTest : FileFixture
     /// ファイルの有無・長さ・更新日時を比較用の文字列で返す。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static string Stat(string path)
     {
         var fi = new FileInfo(path);
         return fi.Exists ? $"{fi.Length}|{fi.LastWriteTimeUtc.Ticks}" : "(none)";
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Crc32
     ///
@@ -694,7 +623,6 @@ internal class ArchiveReaderTest : FileFixture
     /// テーブル方式で自前実装する。
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     private static uint Crc32(string path)
     {
         var crc = 0xFFFFFFFFu;
@@ -702,7 +630,6 @@ internal class ArchiveReaderTest : FileFixture
         return ~crc;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Crc16
     ///
@@ -710,7 +637,6 @@ internal class ArchiveReaderTest : FileFixture
     /// ファイル内容の CRC-16/ARC (LHA が記録する CRC、反転多項式 0xA001) を計算する。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static uint Crc16(string path)
     {
         var crc = 0u;
@@ -729,7 +655,6 @@ internal class ArchiveReaderTest : FileFixture
         return c;
     }).ToArray();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// RunPasswordCase
     ///
@@ -743,14 +668,12 @@ internal class ArchiveReaderTest : FileFixture
     /// ロケールと無関係な不具合なので、非 ja-JP 環境でも Ignore せず失敗させる。
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     private void RunPasswordCase(string password, Action action, string message)
     {
         if (password is not null && password.Any(c => c > 0x7F)) IgnoreCultureError(action, message);
         else action();
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// IgnoreCultureError
     ///
@@ -765,7 +688,6 @@ internal class ArchiveReaderTest : FileFixture
     /// <see cref="RunPasswordCase"/> 経由とし、ロケール依存を隠す用途に使わない。
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     private void IgnoreCultureError(Action action, string message)
     {
         try { action(); }

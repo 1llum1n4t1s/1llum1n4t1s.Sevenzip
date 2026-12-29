@@ -20,7 +20,6 @@ using System.Collections.Generic;
 using System.Linq;
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// OpenFileMessage
 ///
@@ -28,13 +27,11 @@ namespace Cube;
 /// Represents information to show the OpenFileDialog.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class OpenFileMessage : OpenOrSaveFileMessage<IEnumerable<string>>
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// OpenFileMessage
     ///
@@ -42,10 +39,8 @@ public class OpenFileMessage : OpenOrSaveFileMessage<IEnumerable<string>>
     /// Initializes a new instance of the OpenFileMessage class.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public OpenFileMessage() : this(nameof(OpenFileMessage)) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// OpenFileMessage
     ///
@@ -56,7 +51,6 @@ public class OpenFileMessage : OpenOrSaveFileMessage<IEnumerable<string>>
     ///
     /// <param name="text">Message text.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public OpenFileMessage(string text) : base(text)
     {
         Value = [];
@@ -67,7 +61,6 @@ public class OpenFileMessage : OpenOrSaveFileMessage<IEnumerable<string>>
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Multiselect
     ///
@@ -76,14 +69,12 @@ public class OpenFileMessage : OpenOrSaveFileMessage<IEnumerable<string>>
     /// allows users to select multiple files.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public bool Multiselect { get; set; }
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Set
     ///
@@ -94,7 +85,6 @@ public class OpenFileMessage : OpenOrSaveFileMessage<IEnumerable<string>>
     ///
     /// <param name="src">File or directory path information.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public void Set(Entity src)
     {
         if (src is null) return;
@@ -102,7 +92,6 @@ public class OpenFileMessage : OpenOrSaveFileMessage<IEnumerable<string>>
         InitialDirectory = src.IsDirectory ? src.FullName : src.DirectoryName;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetValue
     ///
@@ -112,7 +101,6 @@ public class OpenFileMessage : OpenOrSaveFileMessage<IEnumerable<string>>
     ///
     /// <returns>String value.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     protected override string GetValue() => Value.FirstOrDefault();
 
     #endregion

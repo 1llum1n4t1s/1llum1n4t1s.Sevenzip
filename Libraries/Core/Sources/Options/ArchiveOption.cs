@@ -20,7 +20,6 @@ using System;
 using System.Text;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ArchiveOption
 ///
@@ -28,10 +27,8 @@ namespace Cube.FileSystem.SevenZip;
 /// Represents options when creating a new archive.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public class ArchiveOption
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// ThreadCount
     ///
@@ -40,10 +37,8 @@ public class ArchiveOption
     /// available.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public int ThreadCount { get; init; } = 1;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CodePage
     ///
@@ -60,10 +55,8 @@ public class ArchiveOption
     /// では、保存時に <see cref="System.IO.IOException"/> になる。圧縮なしの Tar だけは無視される。
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     public CodePage CodePage { get; init; } = CodePage.Oem;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Encoding
     ///
@@ -76,10 +69,8 @@ public class ArchiveOption
     /// コードページを指定したい場合に使う（例: <c>Encoding.GetEncoding(437)</c>）。
     /// 他フォーマットで指定した場合の挙動は <see cref="CodePage"/> と同じ。
     /// </remarks>
-    /* --------------------------------------------------------------------- */
     public Encoding Encoding { get; init; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ResolveCodePage
     ///
@@ -88,22 +79,18 @@ public class ArchiveOption
     /// それ以外は <see cref="CodePage"/> を uint として返す。
     /// </summary>
     /// <returns>7z.dll の "cp" プロパティに渡すコードページ番号。</returns>
-    /* --------------------------------------------------------------------- */
     internal uint ResolveCodePage() =>
         Encoding is not null ? (uint)Encoding.CodePage : (uint)CodePage;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// IsDefaultCodePage
     ///
     /// <summary>
     /// コードページ指定がデフォルト (Oem かつ Encoding 未指定) かどうかを返す。
     /// </summary>
-    /* --------------------------------------------------------------------- */
     internal bool IsDefaultCodePage() =>
         Encoding is null && CodePage == CodePage.Oem;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Filter
     ///
@@ -112,6 +99,5 @@ public class ArchiveOption
     /// directories.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public Predicate<Entity> Filter { get; init; }
 }

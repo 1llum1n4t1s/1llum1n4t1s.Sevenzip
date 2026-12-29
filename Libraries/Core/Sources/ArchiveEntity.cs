@@ -19,7 +19,6 @@
 using System;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ArchiveEntity
 ///
@@ -27,13 +26,11 @@ namespace Cube.FileSystem.SevenZip;
 /// Represents an item in the archive.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [Serializable]
 public class ArchiveEntity : Entity
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArchiveEntity
     ///
@@ -49,7 +46,6 @@ public class ArchiveEntity : Entity
     /// src は本メソッド内で Dispose される。
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     internal ArchiveEntity(ArchiveEntitySource src) : base(src, false)
     {
         try
@@ -58,10 +54,6 @@ public class ArchiveEntity : Entity
             Crc       = src.Crc;
             Encrypted = src.Encrypted;
 
-            // Unicode 判定: FullName / RawName のいずれにも U+FFFD を含まない場合に true とみなす
-            // (FullName が空の場合も true)。
-            // これは ZIP general purpose bit 11 の厳密な値ではないが、呼び出し側が
-            // エンコーディングのフォールバック判定に使える実用的なヒューリスティックとなる。
             IsUnicodeText = ComputeIsUnicodeText(src.RawName, FullName);
         }
         finally { src.Dispose(); }
@@ -71,7 +63,6 @@ public class ArchiveEntity : Entity
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Index
     ///
@@ -79,10 +70,8 @@ public class ArchiveEntity : Entity
     /// Gets the index in the archive.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public int Index { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Crc
     ///
@@ -90,10 +79,8 @@ public class ArchiveEntity : Entity
     /// Gets the CRC value of the item.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public uint Crc { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Encrypted
     ///
@@ -101,10 +88,8 @@ public class ArchiveEntity : Entity
     /// Gets the value indicating whether the archive is encrypted.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public bool Encrypted { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// IsUnicodeText
     ///
@@ -133,21 +118,7 @@ public class ArchiveEntity : Entity
     /// </para>
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     public bool IsUnicodeText { get; }
-
-    // --- RawName について (基底 Entity.RawName として既に public 公開されている) ---
-    //
-    // 7z.dll から受け取った生のエントリパス文字列を返します（パスサニタイズ前の値）。
-    //
-    // バイト列に戻したい場合は以下のようにします:
-    //   var bytes = Encoding.UTF8.GetBytes(entity.RawName);
-    //   var bytes = Encoding.Latin1.GetBytes(entity.RawName);
-    //
-    // CP437 / Shift_JIS 等のレガシーコードページを使う場合は、.NET Core では事前に
-    // `System.Text.Encoding.RegisterProvider(CodePagesEncodingProvider.Instance)` の
-    // 呼び出しが必要です。CodePagesEncodingProvider は .NET 5 以降の共有フレームワークに
-    // 含まれるため、追加のパッケージ参照は不要で、利用者側で登録を呼び出すだけで足ります。
 
     #endregion
 
@@ -160,15 +131,10 @@ public class ArchiveEntity : Entity
     {
         if (string.IsNullOrEmpty(fullName)) return true;
 
-        // U+FFFD は replacement character。不正デコード時に現れる
         if (fullName.Contains('\uFFFD')) return false;
 
-        // RawName が空なら判定材料なしで true
         if (string.IsNullOrEmpty(rawName)) return true;
 
-        // 7z.dll がパスサニタイズを行った場合、FullName と RawName の差は主に
-        // Windows 禁止文字のエスケープ (U+F0xx 領域) となる。
-        // 他にも大文字小文字の違い等は生じないため、RawName 側にも U+FFFD が無いか見る
         return !rawName.Contains('\uFFFD');
     }
 

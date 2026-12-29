@@ -20,7 +20,6 @@ using NUnit.Framework;
 using System;
 namespace Cube.FileSystem.SevenZip.Tests;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// FormatTest
 ///
@@ -28,13 +27,11 @@ namespace Cube.FileSystem.SevenZip.Tests;
 /// Tests the Format and related classes.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [TestFixture]
 internal class FormatTest : FileFixture
 {
     #region Tests
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Detect
     ///
@@ -42,7 +39,6 @@ internal class FormatTest : FileFixture
     /// Tests to detect the archive format.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [TestCase("Sample.txt",      ExpectedResult = Format.Unknown)]
     [TestCase("Empty.txt",       ExpectedResult = Format.Unknown)]
     [TestCase("Password.7z",     ExpectedResult = Format.SevenZip)]
@@ -66,7 +62,6 @@ internal class FormatTest : FileFixture
         return FormatFactory.From(dest);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// IsEncryptionSupported
     ///
@@ -74,13 +69,11 @@ internal class FormatTest : FileFixture
     /// Tests the IsEncryptionSupported extended method.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [TestCase(Format.Zip,      ExpectedResult = true)]
     [TestCase(Format.SevenZip, ExpectedResult = true)]
     [TestCase(Format.Tar,      ExpectedResult = false)]
     public bool IsEncryptionSupported(Format src) => src.IsEncryptionSupported();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// FromFile_NotFound
     ///
@@ -90,14 +83,12 @@ internal class FormatTest : FileFixture
     /// from the file extension.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [Test]
     public void FromFile_NotFound()=> Assert.That(
         FormatFactory.From(GetSource("NotFound.rar")),
         Is.EqualTo(Format.Rar)
     );
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ToExtension
     ///
@@ -105,7 +96,6 @@ internal class FormatTest : FileFixture
     /// Tests the ToExtension extended method.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [TestCase(Format.Zip,      ExpectedResult = ".zip")]
     [TestCase(Format.SevenZip, ExpectedResult = ".7z")]
     [TestCase(Format.BZip2,    ExpectedResult = ".bz2")]
@@ -114,7 +104,6 @@ internal class FormatTest : FileFixture
     [TestCase(Format.Unknown,  ExpectedResult = "")]
     public string ToExtension(Format format) => format.ToExtension();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ToFormat
     ///
@@ -122,12 +111,10 @@ internal class FormatTest : FileFixture
     /// Tests to convert the CompressionMethod to Format object.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [TestCase(CompressionMethod.GZip, ExpectedResult = Format.GZip)]
     [TestCase(CompressionMethod.Lzma, ExpectedResult = Format.Unknown)]
     public Format ToFormat(CompressionMethod method) => method.ToFormat();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ToMethod
     ///
@@ -135,7 +122,6 @@ internal class FormatTest : FileFixture
     /// Tests to convert Format to CompressionMethod object.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [TestCase(Format.BZip2, ExpectedResult = CompressionMethod.BZip2)]
     [TestCase(Format.Zip,   ExpectedResult = CompressionMethod.Default)]
     public CompressionMethod ToMethod(Format format) => format.ToMethod();

@@ -19,7 +19,6 @@
 using System.Collections.Generic;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// SevenZipOptionSetter
 ///
@@ -27,12 +26,10 @@ namespace Cube.FileSystem.SevenZip;
 /// Provides the functionality to set optional settings for 7zip archives.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 internal class SevenZipOptionSetter : CompressionOptionSetter
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SevenZipOptionSetter
     ///
@@ -43,14 +40,12 @@ internal class SevenZipOptionSetter : CompressionOptionSetter
     ///
     /// <param name="options">Archive options.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public SevenZipOptionSetter(CompressionOption options) : base(options) { }
 
     #endregion
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SupportedMethods
     ///
@@ -58,7 +53,6 @@ internal class SevenZipOptionSetter : CompressionOptionSetter
     /// Gets the supported compression methods.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public static CompressionMethod[] SupportedMethods { get; } =
     [
         CompressionMethod.Lzma,
@@ -73,7 +67,6 @@ internal class SevenZipOptionSetter : CompressionOptionSetter
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Invoke
     ///
@@ -83,7 +76,6 @@ internal class SevenZipOptionSetter : CompressionOptionSetter
     ///
     /// <param name="dest">Collection of options.</param>
     ///
-    /* --------------------------------------------------------------------- */
     protected override void Invoke(IDictionary<string, PropVariant> dest)
     {
         AddCompressionMethod(dest, "0", CompressionMethod.Lzma, SupportedMethods);

@@ -20,7 +20,6 @@ using System;
 using System.IO;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// SevenZipException
 ///
@@ -28,13 +27,11 @@ namespace Cube.FileSystem.SevenZip;
 /// Represents the exception that an error occurs in the 7-Zip library.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [Serializable]
 public class SevenZipException : IOException
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SevenZipException
     ///
@@ -45,10 +42,8 @@ public class SevenZipException : IOException
     ///
     /// <param name="code">Error code.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public SevenZipException(SevenZipCode code) : base(code.ToString()) => Code = code;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SevenZipException
     ///
@@ -60,14 +55,10 @@ public class SevenZipException : IOException
     /// <param name="code">Error code.</param>
     /// <param name="inner">Inner exception.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public SevenZipException(SevenZipCode code, Exception inner) :
         base(code.ToString(), inner)
     {
         Code = code;
-        // 本来の原因 (ディスク満杯・デバイス切断・使用中などの I/O 例外) の HRESULT を
-        // 引き継ぐことで、Code だけでなく HResult を見る呼び出し側でも正しく分類できる。
-        // inner が既定の IOException HRESULT (COR_E_IO) しか持たない場合は上書きしない。
         if (inner is not null && inner.HResult != 0) HResult = inner.HResult;
     }
 
@@ -75,7 +66,6 @@ public class SevenZipException : IOException
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Code
     ///
@@ -83,7 +73,6 @@ public class SevenZipException : IOException
     /// Gets the 7-Zip operation code.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public SevenZipCode Code { get; }
 
     #endregion

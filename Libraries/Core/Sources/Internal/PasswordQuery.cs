@@ -20,7 +20,6 @@ using Cube.Text.Extensions;
 using System.Threading;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// PasswordQuery
 ///
@@ -28,12 +27,10 @@ namespace Cube.FileSystem.SevenZip;
 /// Provides functionality to request the password.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 internal class PasswordQuery : IQuery<string>
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// PasswordQuery
     ///
@@ -45,10 +42,8 @@ internal class PasswordQuery : IQuery<string>
     ///
     /// <param name="password">Password result of the request.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public PasswordQuery(string password) => Password = password;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// PasswordQuery
     ///
@@ -59,14 +54,12 @@ internal class PasswordQuery : IQuery<string>
     ///
     /// <param name="inner">Object to request the password.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public PasswordQuery(IQuery<string> inner) => Query = inner;
 
     #endregion
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Password
     ///
@@ -74,10 +67,8 @@ internal class PasswordQuery : IQuery<string>
     /// Gets the password.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Password { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Query
     ///
@@ -85,14 +76,12 @@ internal class PasswordQuery : IQuery<string>
     /// Gets the query to invokes the password request.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public IQuery<string> Query { get; }
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Request
     ///
@@ -102,11 +91,8 @@ internal class PasswordQuery : IQuery<string>
     ///
     /// <param name="e">Message to request the password.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public void Request(QueryMessage<string, string> e)
     {
-        // 7z.dll は CryptoGetTextPassword コールバックを通常は直列化して呼ぶが、
-        // マルチスレッド解凍の特殊経路で並行呼び出しされる可能性を排除できないため lock で保護する。
         lock (_lock)
         {
             if (Password.HasValue() || _cache.HasValue())
@@ -122,7 +108,6 @@ internal class PasswordQuery : IQuery<string>
         }
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Reset
     ///
@@ -130,7 +115,6 @@ internal class PasswordQuery : IQuery<string>
     /// Resets inner condition.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public void Reset()
     {
         lock (_lock) _cache = null;
@@ -140,7 +124,6 @@ internal class PasswordQuery : IQuery<string>
 
     #region Fields
     private string _cache;
-    // _cache の非同期アクセス保護 (7z.dll の並行呼び出し耐性)
     private readonly Lock _lock = new();
     #endregion
 }

@@ -19,7 +19,6 @@ using System.Collections;
 using System.Collections.Generic;
 namespace Cube.Collections;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// EnumerableBase
 ///
@@ -28,12 +27,10 @@ namespace Cube.Collections;
 /// interface.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public abstract class EnumerableBase<T> : DisposableBase, IEnumerable<T>
 {
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetEnumerator
     ///
@@ -45,10 +42,8 @@ public abstract class EnumerableBase<T> : DisposableBase, IEnumerable<T>
     /// Enumerator that can be used to iterate through the collection.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public abstract IEnumerator<T> GetEnumerator();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetEnumerator
     ///
@@ -61,7 +56,6 @@ public abstract class EnumerableBase<T> : DisposableBase, IEnumerable<T>
     /// collection.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
     #endregion

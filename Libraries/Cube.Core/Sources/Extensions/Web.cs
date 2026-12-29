@@ -24,7 +24,6 @@ using System.Collections.Generic;
 using System.Reflection;
 namespace Cube.Web.Extensions;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Methods
 ///
@@ -32,12 +31,10 @@ namespace Cube.Web.Extensions;
 /// Provides extended methods of th Uri class.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public static class Methods
 {
     #region ToUri
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ToUri
     ///
@@ -50,7 +47,6 @@ public static class Methods
     ///
     /// <returns>Uri object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static Uri ToUri(this string src) =>
        !src.HasValue()       ? null :
         src.Contains("://")  ? new(src) :
@@ -62,7 +58,6 @@ public static class Methods
 
     #region With
 
-    /* --------------------------------------------------------------------- */
     ///
     /// With
     ///
@@ -75,7 +70,6 @@ public static class Methods
     ///
     /// <returns>Combined Uri object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static Uri With(this Uri src, IDictionary<string, string> query)
     {
         if (src is null || query is null || query.Count <= 0) return src;
@@ -88,7 +82,6 @@ public static class Methods
         return dest.Uri;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// With
     ///
@@ -102,10 +95,8 @@ public static class Methods
     ///
     /// <returns>Combined Uri object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static Uri With<T>(this Uri src, string key, T value) => src.With(new Dictionary<string, string> {{ key, value.ToString() }});
 
-    /* --------------------------------------------------------------------- */
     ///
     /// With
     ///
@@ -118,10 +109,8 @@ public static class Methods
     ///
     /// <returns>Combined Uri object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static Uri With(this Uri src, DateTime time) => src.With("ts", time.ToUnixTime());
 
-    /* --------------------------------------------------------------------- */
     ///
     /// With
     ///
@@ -134,10 +123,8 @@ public static class Methods
     ///
     /// <returns>Combined Uri object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static Uri With(this Uri src, SoftwareVersion version) => src.With("ver", version.ToString(3, false));
 
-    /* --------------------------------------------------------------------- */
     ///
     /// With
     ///
@@ -151,10 +138,8 @@ public static class Methods
     ///
     /// <returns>Combined Uri object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static Uri With(this Uri src, Assembly asm) => src.With(asm.GetSoftwareVersion());
 
-    /* --------------------------------------------------------------------- */
     ///
     /// With
     ///
@@ -167,7 +152,6 @@ public static class Methods
     ///
     /// <returns>Combined Uri object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static Uri With(this Uri src, Utm utm)
     {
         if (utm is null) return src;
@@ -184,7 +168,6 @@ public static class Methods
 
     #region WithoutQuery
 
-    /* --------------------------------------------------------------------- */
     ///
     /// WithoutQuery
     ///
@@ -197,7 +180,6 @@ public static class Methods
     ///
     /// <returns>Uri object that is removed queries.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static Uri WithoutQuery(this Uri src) => new(src.GetLeftPart(UriPartial.Path));
 
     #endregion

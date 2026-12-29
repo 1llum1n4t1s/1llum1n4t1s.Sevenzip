@@ -22,7 +22,6 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// IOutStream
 ///
@@ -31,12 +30,10 @@ namespace Cube.FileSystem.SevenZip;
 /// archive.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000300040000")]
 internal partial interface IOutStream : ISequentialOutStream
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// Seek
     ///
@@ -48,10 +45,8 @@ internal partial interface IOutStream : ISequentialOutStream
     /// <param name="origin">Seek origin value</param>
     /// <param name="newpos">New position pointer</param>
     ///
-    /* --------------------------------------------------------------------- */
     void Seek(long offset, SeekOrigin origin, IntPtr newpos);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetSize
     ///
@@ -63,7 +58,6 @@ internal partial interface IOutStream : ISequentialOutStream
     ///
     /// <returns>Zero if Ok</returns>
     ///
-    /* --------------------------------------------------------------------- */
     [PreserveSig]
     int SetSize(long size);
 }

@@ -19,7 +19,6 @@
 using System;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// FormatExtension
 ///
@@ -27,12 +26,10 @@ namespace Cube.FileSystem.SevenZip;
 /// Provides extended methods of the Format class.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public static class FormatExtension
 {
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ToMethod
     ///
@@ -45,7 +42,6 @@ public static class FormatExtension
     ///
     /// <returns>Compression method.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static CompressionMethod ToMethod(this Format src) => src switch
     {
         Format.BZip2 => CompressionMethod.BZip2,
@@ -54,7 +50,6 @@ public static class FormatExtension
         _            => CompressionMethod.Default,
     };
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ToExtension
     ///
@@ -66,7 +61,6 @@ public static class FormatExtension
     ///
     /// <returns>Extension.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string ToExtension(this Format src) => src switch
     {
         Format.SevenZip => ".7z",
@@ -78,7 +72,6 @@ public static class FormatExtension
         _               => $".{src.ToString().ToLowerInvariant()}",
     };
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ToClassId
     ///
@@ -94,14 +87,12 @@ public static class FormatExtension
     /// GUID represents {23170F69-40C1-278A-1000-000110xx0000}.
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     internal static Guid ToClassId(this Format src)
     {
         if (src == Format.Unknown) return Guid.Empty;
         return new($"23170f69-40c1-278a-1000-000110{(int)src:x2}0000");
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// IsEncryptionSupported
     ///
@@ -114,7 +105,6 @@ public static class FormatExtension
     ///
     /// <returns>true for supported.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static bool IsEncryptionSupported(this Format src) =>
         src == Format.Zip ||
         src == Format.SevenZip;

@@ -19,7 +19,6 @@ using System;
 using System.Threading;
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// PresentableBase(TModel)
 ///
@@ -28,13 +27,11 @@ namespace Cube;
 /// the facade of other models.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public abstract class PresentableBase<TModel> : PresentableBase
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// PresentableBase
     ///
@@ -45,10 +42,8 @@ public abstract class PresentableBase<TModel> : PresentableBase
     ///
     /// <param name="facade">Model object.</param>
     ///
-    /* --------------------------------------------------------------------- */
     protected PresentableBase(TModel facade) : this(facade, new()) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Presentable
     ///
@@ -60,11 +55,9 @@ public abstract class PresentableBase<TModel> : PresentableBase
     /// <param name="facade">Model object.</param>
     /// <param name="aggregator">Message aggregator.</param>
     ///
-    /* --------------------------------------------------------------------- */
     protected PresentableBase(TModel facade, Aggregator aggregator) :
         this(facade, aggregator, SynchronizationContext.Current) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Presentable
     ///
@@ -77,7 +70,6 @@ public abstract class PresentableBase<TModel> : PresentableBase
     /// <param name="aggregator">Message aggregator.</param>
     /// <param name="context">Synchronization context.</param>
     ///
-    /* --------------------------------------------------------------------- */
     protected PresentableBase(TModel facade, Aggregator aggregator, SynchronizationContext context) :
         base(aggregator, context) => Facade = facade;
 
@@ -85,7 +77,6 @@ public abstract class PresentableBase<TModel> : PresentableBase
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Facade
     ///
@@ -93,14 +84,12 @@ public abstract class PresentableBase<TModel> : PresentableBase
     /// Gets the facade of model objects.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected TModel Facade { get; }
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Dispose
     ///
@@ -114,7 +103,6 @@ public abstract class PresentableBase<TModel> : PresentableBase
     /// false to release only unmanaged resources.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected override void Dispose(bool disposing)
     {
         try { if (disposing && Facade is IDisposable obj) obj.Dispose(); }

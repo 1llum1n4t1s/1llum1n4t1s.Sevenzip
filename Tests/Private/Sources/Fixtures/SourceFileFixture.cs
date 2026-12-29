@@ -20,7 +20,6 @@ using Cube.Reflection.Extensions;
 using NUnit.Framework;
 namespace Cube.Tests.Fixtures;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// SourceFileFixture
 ///
@@ -28,12 +27,10 @@ namespace Cube.Tests.Fixtures;
 /// Provides functionality to get example files.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public abstract class SourceFileFixture
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SourceFileFixture
     ///
@@ -41,7 +38,6 @@ public abstract class SourceFileFixture
     /// Initializes a new instance of the SourceFileFixture class.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected SourceFileFixture()
     {
         Root     = GetType().Assembly.GetDirectoryName();
@@ -52,7 +48,6 @@ public abstract class SourceFileFixture
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Root
     ///
@@ -60,10 +55,8 @@ public abstract class SourceFileFixture
     /// Gets the path of the root directory that has test resources.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected string Root { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Examples
     ///
@@ -71,14 +64,12 @@ public abstract class SourceFileFixture
     /// Gets the path of the directory that has example files for tests.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected string Examples { get; }
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetSource
     ///
@@ -93,10 +84,8 @@ public abstract class SourceFileFixture
     ///
     /// <returns>Combined path.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     protected string GetSource(params string[] paths) => Io.Combine(Examples, Io.Combine(paths));
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Teardown
     ///
@@ -104,7 +93,6 @@ public abstract class SourceFileFixture
     /// Invokes the tear-down operation.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [TearDown]
     protected virtual void Teardown() => Io.Configure(new());
 

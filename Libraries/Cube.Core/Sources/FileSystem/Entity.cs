@@ -19,7 +19,6 @@ using System;
 using System.IO;
 namespace Cube.FileSystem;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Entity
 ///
@@ -27,13 +26,11 @@ namespace Cube.FileSystem;
 /// Represents the file or directory information.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [Serializable]
 public class Entity
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Entity
     ///
@@ -44,7 +41,6 @@ public class Entity
     ///
     /// <param name="src">Source object.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public Entity(Entity src)
     {
         RawName        = src.RawName;
@@ -62,7 +58,6 @@ public class Entity
         LastAccessTime = src.LastAccessTime;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Entity
     ///
@@ -73,10 +68,8 @@ public class Entity
     ///
     /// <param name="src">File or directory path.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public Entity(string src) : this(Io.GetController().GetEntitySource(src)) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Entity
     ///
@@ -87,10 +80,8 @@ public class Entity
     ///
     /// <param name="src">Source object.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public Entity(EntitySource src) : this(src, true) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Entity
     ///
@@ -105,7 +96,6 @@ public class Entity
     /// after initialization.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     public Entity(EntitySource src, bool dispose)
     {
         ArgumentNullException.ThrowIfNull(src);
@@ -135,7 +125,6 @@ public class Entity
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// RawName
     ///
@@ -143,10 +132,8 @@ public class Entity
     /// Gets the original path.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string RawName { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Exists
     ///
@@ -154,10 +141,8 @@ public class Entity
     /// Gets the value indicating whether the Source exists.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public bool Exists { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// IsDirectory
     ///
@@ -165,10 +150,8 @@ public class Entity
     /// Gets a value indicating whether the provided path is a directory.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public bool IsDirectory { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Name
     ///
@@ -176,10 +159,8 @@ public class Entity
     /// Gets the filename.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Name { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// BaseName
     ///
@@ -187,10 +168,8 @@ public class Entity
     /// Gets the filename without extension.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string BaseName { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Extension
     ///
@@ -198,10 +177,8 @@ public class Entity
     /// Gets the extension part of the filename.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Extension { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// FullName
     ///
@@ -209,10 +186,8 @@ public class Entity
     /// Gets the full path.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string FullName { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// DirectoryName
     ///
@@ -220,10 +195,8 @@ public class Entity
     /// Gets the directory name.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string DirectoryName { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Length
     ///
@@ -231,10 +204,8 @@ public class Entity
     /// Gets the file-size.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public long Length { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Attributes
     ///
@@ -242,10 +213,8 @@ public class Entity
     /// Gets the attributes of the file or directory.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public FileAttributes Attributes { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CreationTime
     ///
@@ -253,10 +222,8 @@ public class Entity
     /// Gets the creation time of the file or directory.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public DateTime CreationTime { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// LastWriteTime
     ///
@@ -264,10 +231,8 @@ public class Entity
     /// Gets the last written time of the file or directory.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public DateTime LastWriteTime { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// LastAccessTime
     ///
@@ -275,7 +240,6 @@ public class Entity
     /// Gets the last accessed time of the file or directory.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public DateTime LastAccessTime { get; }
 
     #endregion

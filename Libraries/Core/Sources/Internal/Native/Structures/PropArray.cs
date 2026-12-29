@@ -20,7 +20,6 @@ using System;
 using System.Runtime.InteropServices;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// PropArray
 ///
@@ -28,7 +27,6 @@ namespace Cube.FileSystem.SevenZip;
 /// The class is used to bridge the x86/x64 size difference.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [StructLayout(LayoutKind.Sequential)]
 internal struct PropArray
 {

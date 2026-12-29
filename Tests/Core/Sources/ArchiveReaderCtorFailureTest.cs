@@ -89,7 +89,6 @@ internal class ArchiveReaderCtorFailureTest : FileFixture
         var src = Copy("PasswordHeader.7z");
         Assert.Throws<SevenZipException>(() => { using var r = new ArchiveReader(src); });
 
-        // 失敗直後に排他アクセスできる = ハンドルが解放されている
         Assert.That(() =>
         {
             using var fs = new FileStream(src, FileMode.Open, FileAccess.Read, FileShare.None);

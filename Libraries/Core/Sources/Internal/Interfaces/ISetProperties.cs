@@ -21,7 +21,6 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ISetProperties
 ///
@@ -29,12 +28,10 @@ namespace Cube.FileSystem.SevenZip;
 /// Represents an interface for setting various properties.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000600030000")]
 internal partial interface ISetProperties
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// SetProperties
     ///
@@ -48,7 +45,6 @@ internal partial interface ISetProperties
     ///
     /// <returns>OperationResult</returns>
     ///
-    /* --------------------------------------------------------------------- */
     [PreserveSig]
     int SetProperties(
         [MarshalUsing(CountElementName = nameof(numProperties))]

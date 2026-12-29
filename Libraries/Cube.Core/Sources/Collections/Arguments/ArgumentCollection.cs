@@ -22,7 +22,6 @@ using System.Collections.Generic;
 using System.Linq;
 namespace Cube.Collections;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ArgumentCollection
 ///
@@ -37,13 +36,11 @@ namespace Cube.Collections;
 /// it will be overwritten by the content specified later.
 /// </remarks>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class ArgumentCollection : EnumerableBase<string>, IReadOnlyList<string>
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArgumentCollection
     ///
@@ -54,10 +51,8 @@ public class ArgumentCollection : EnumerableBase<string>, IReadOnlyList<string>
     ///
     /// <param name="src">Source arguments.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public ArgumentCollection(IEnumerable<string> src) : this(src, Argument.Windows) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArgumentCollection
     ///
@@ -69,10 +64,8 @@ public class ArgumentCollection : EnumerableBase<string>, IReadOnlyList<string>
     /// <param name="src">Source arguments.</param>
     /// <param name="kind">Prefix kind of optional parameters.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public ArgumentCollection(IEnumerable<string> src, Argument kind) : this(src, kind, true) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArgumentCollection
     ///
@@ -87,11 +80,9 @@ public class ArgumentCollection : EnumerableBase<string>, IReadOnlyList<string>
     /// Value indicating whether to ignore the case of optional keys.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     public ArgumentCollection(IEnumerable<string> src, Argument kind, bool ignoreCase) :
         this(src, kind.Get(), ignoreCase) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArgumentCollection
     ///
@@ -110,7 +101,6 @@ public class ArgumentCollection : EnumerableBase<string>, IReadOnlyList<string>
     /// Value indicating whether to ignore the case of optional keys.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     public ArgumentCollection(IEnumerable<string> src, IArgumentPreprocessor preprocessor, bool ignoreCase)
     {
         Preprocessor = preprocessor;
@@ -123,7 +113,6 @@ public class ArgumentCollection : EnumerableBase<string>, IReadOnlyList<string>
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// IgnoreCase
     ///
@@ -132,10 +121,8 @@ public class ArgumentCollection : EnumerableBase<string>, IReadOnlyList<string>
     /// keys.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public bool IgnoreCase { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Item(int)
     ///
@@ -143,10 +130,8 @@ public class ArgumentCollection : EnumerableBase<string>, IReadOnlyList<string>
     /// Gets the collection of arguments except for optional parameters.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string this[int index] => _operands[index];
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Count
     ///
@@ -154,10 +139,8 @@ public class ArgumentCollection : EnumerableBase<string>, IReadOnlyList<string>
     /// Gets the number of arguments except for optional parameters.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public int Count => _operands.Count;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Options
     ///
@@ -165,10 +148,8 @@ public class ArgumentCollection : EnumerableBase<string>, IReadOnlyList<string>
     /// Gets the collection of optional parameters.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public IReadOnlyDictionary<string, string> Options => _options;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Preprocessor
     ///
@@ -176,14 +157,12 @@ public class ArgumentCollection : EnumerableBase<string>, IReadOnlyList<string>
     /// Gets a preprocessor that is invoked before parsing.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private IArgumentPreprocessor Preprocessor { get; }
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetEnumerator
     ///
@@ -195,14 +174,12 @@ public class ArgumentCollection : EnumerableBase<string>, IReadOnlyList<string>
     /// Enumerator that can be used to iterate through the collection.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public override IEnumerator<string> GetEnumerator() => _operands.GetEnumerator();
 
     #endregion
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Dispose
     ///
@@ -216,7 +193,6 @@ public class ArgumentCollection : EnumerableBase<string>, IReadOnlyList<string>
     /// false to release only unmanaged resources.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected override void Dispose(bool disposing)
     {
         if (disposing)
@@ -226,7 +202,6 @@ public class ArgumentCollection : EnumerableBase<string>, IReadOnlyList<string>
         }
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Invoke
     ///
@@ -234,7 +209,6 @@ public class ArgumentCollection : EnumerableBase<string>, IReadOnlyList<string>
     /// Parses the specified arguments.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private void Invoke(IEnumerable<string> src)
     {
         var key = string.Empty;

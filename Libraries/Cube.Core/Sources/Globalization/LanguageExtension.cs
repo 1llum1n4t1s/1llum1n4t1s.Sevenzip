@@ -20,7 +20,6 @@ using System.Globalization;
 using System.Linq;
 namespace Cube.Globalization;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// LanguageExtension
 ///
@@ -28,13 +27,11 @@ namespace Cube.Globalization;
 /// Provides extended methods related to the Language class.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public static class LanguageExtension
 {
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ToLanguage
     ///
@@ -46,7 +43,6 @@ public static class LanguageExtension
     ///
     /// <returns>Language value.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static Language ToLanguage(this CultureInfo src)
     {
         var dest = Enum.GetValues<Language>()
@@ -54,7 +50,6 @@ public static class LanguageExtension
         return dest != Language.Auto ? dest : Language.Unknown;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ToCultureInfo
     ///
@@ -66,7 +61,6 @@ public static class LanguageExtension
     ///
     /// <returns>CultureInfo object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static CultureInfo ToCultureInfo(this Language src) => src switch
     {
         Language.Auto    => Locale.GetDefaultCultureInfo(),

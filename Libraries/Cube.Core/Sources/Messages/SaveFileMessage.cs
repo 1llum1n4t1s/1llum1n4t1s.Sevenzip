@@ -18,7 +18,6 @@
 using Cube.FileSystem;
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// SaveFileMessage
 ///
@@ -26,13 +25,11 @@ namespace Cube;
 /// Represents information to show the SaveFileDialog.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class SaveFileMessage : OpenOrSaveFileMessage<string>
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SaveFileMessage
     ///
@@ -40,10 +37,8 @@ public class SaveFileMessage : OpenOrSaveFileMessage<string>
     /// Initializes a new instance of the SaveFileMessage class.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public SaveFileMessage() : this(nameof(SaveFileMessage)) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SaveFileMessage
     ///
@@ -54,14 +49,12 @@ public class SaveFileMessage : OpenOrSaveFileMessage<string>
     ///
     /// <param name="text">Message text.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public SaveFileMessage(string text) : base(text) => Value = string.Empty;
 
     #endregion
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// OverwritePrompt
     ///
@@ -71,14 +64,12 @@ public class SaveFileMessage : OpenOrSaveFileMessage<string>
     /// exists.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public bool OverwritePrompt { get; set; } = true;
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Set
     ///
@@ -89,7 +80,6 @@ public class SaveFileMessage : OpenOrSaveFileMessage<string>
     ///
     /// <param name="src">File or directory path information.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public void Set(Entity src)
     {
         if (src is null) return;
@@ -97,7 +87,6 @@ public class SaveFileMessage : OpenOrSaveFileMessage<string>
         InitialDirectory = src.IsDirectory ? src.FullName : src.DirectoryName;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetValue
     ///
@@ -107,7 +96,6 @@ public class SaveFileMessage : OpenOrSaveFileMessage<string>
     ///
     /// <returns>String value.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     protected override string GetValue() => Value;
 
     #endregion

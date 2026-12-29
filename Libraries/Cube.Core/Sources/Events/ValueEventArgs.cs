@@ -21,7 +21,6 @@ namespace Cube;
 
 #region ValueEventArgs
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ValueEventArgs
 ///
@@ -30,13 +29,11 @@ namespace Cube;
 /// ValueCancelEventArgs(T), or ValueChangedEventArgs(T) classes.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public static class ValueEventArgs
 {
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Create
     ///
@@ -47,10 +44,8 @@ public static class ValueEventArgs
     ///
     /// <param name="value">Value to use for the event.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public static ValueEventArgs<T> Create<T>(T value) => new(value);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Create
     ///
@@ -64,10 +59,8 @@ public static class ValueEventArgs
     /// true to cancel the event; otherwise, false.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     public static ValueCancelEventArgs<T> Create<T>(T value, bool cancel) => new(value, cancel);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Create
     ///
@@ -84,7 +77,6 @@ public static class ValueEventArgs
     /// bool is specified.
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     public static ValueChangedEventArgs<T> Create<T>(T older, T newer) => new(older, newer);
 
     #endregion
@@ -94,7 +86,6 @@ public static class ValueEventArgs
 
 #region ValueEventArgs<T>
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ValueEventArgs(T)
 ///
@@ -104,13 +95,11 @@ public static class ValueEventArgs
 ///
 /// <param name="value">Value to use for the event.</param>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class ValueEventArgs<T>(T value) : EventArgs
 {
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Value
     ///
@@ -118,7 +107,6 @@ public class ValueEventArgs<T>(T value) : EventArgs
     /// Gets a value to use for the event.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public T Value { get; } = value;
 
     #endregion
@@ -128,7 +116,6 @@ public class ValueEventArgs<T>(T value) : EventArgs
 
 #region ValueCancelEventArgs<T>
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ValueCancelEventArgs(T)
 ///
@@ -136,13 +123,11 @@ public class ValueEventArgs<T>(T value) : EventArgs
 /// Provides data for a cancelable event with a value of type T.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class ValueCancelEventArgs<T> : CancelEventArgs
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ValueCancelEventArgs
     ///
@@ -154,10 +139,8 @@ public class ValueCancelEventArgs<T> : CancelEventArgs
     ///
     /// <param name="value">Value to use for the event.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public ValueCancelEventArgs(T value) : this(value, false) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ValueCancelEventArgs
     ///
@@ -171,14 +154,12 @@ public class ValueCancelEventArgs<T> : CancelEventArgs
     /// true to cancel the event; otherwise, false.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     public ValueCancelEventArgs(T value, bool cancel) : base(cancel) => Value = value;
 
     #endregion
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Value
     ///
@@ -186,7 +167,6 @@ public class ValueCancelEventArgs<T> : CancelEventArgs
     /// Gets a value to use for the event.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public T Value { get; }
 
     #endregion
@@ -196,7 +176,6 @@ public class ValueCancelEventArgs<T> : CancelEventArgs
 
 #region ValueChangedEventArgs<T>
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ValueChangedEventArgs(T)
 ///
@@ -208,13 +187,11 @@ public class ValueCancelEventArgs<T> : CancelEventArgs
 /// <param name="older">Value before changed.</param>
 /// <param name="newer">Value after changed.</param>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class ValueChangedEventArgs<T>(T older, T newer) : EventArgs
 {
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// OldValue
     ///
@@ -222,10 +199,8 @@ public class ValueChangedEventArgs<T>(T older, T newer) : EventArgs
     /// Gets a value before changed by the event.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public T OldValue { get; } = older;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// NewValue
     ///
@@ -233,7 +208,6 @@ public class ValueChangedEventArgs<T>(T older, T newer) : EventArgs
     /// Gets a value after changed by the event.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public T NewValue { get; } = newer;
 
     #endregion
@@ -243,7 +217,6 @@ public class ValueChangedEventArgs<T>(T older, T newer) : EventArgs
 
 #region ValueEventHandlers
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ValueEventHandler(T)
 ///
@@ -251,12 +224,10 @@ public class ValueChangedEventArgs<T>(T older, T newer) : EventArgs
 /// Represents the method to invoke an event.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [Serializable]
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public delegate void ValueEventHandler<T>(object sender, ValueEventArgs<T> e);
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ValueCancelEventHandler(T)
 ///
@@ -264,12 +235,10 @@ public delegate void ValueEventHandler<T>(object sender, ValueEventArgs<T> e);
 /// Represents the method to invoke an event.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [Serializable]
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public delegate void ValueCancelEventHandler<T>(object sender, ValueCancelEventArgs<T> e);
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ValueChangedEventHandler(T)
 ///
@@ -277,7 +246,6 @@ public delegate void ValueCancelEventHandler<T>(object sender, ValueCancelEventA
 /// Represents the method to invoke an event.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [Serializable]
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public delegate void ValueChangedEventHandler<T>(object sender, ValueChangedEventArgs<T> e);

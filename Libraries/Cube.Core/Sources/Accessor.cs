@@ -19,7 +19,6 @@ using System;
 using System.Collections.Generic;
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Getter
 ///
@@ -27,11 +26,9 @@ namespace Cube;
 /// Represents the delegation to get a value of type T.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public delegate T Getter<out T>();
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Setter
 ///
@@ -39,11 +36,9 @@ public delegate T Getter<out T>();
 /// Represents the delegation to set a value of type T.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public delegate void Setter<in T>(T value);
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Accessor
 ///
@@ -51,13 +46,11 @@ public delegate void Setter<in T>(T value);
 /// Provides functionality to get and set a value of type T.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class Accessor<T>
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Accessor
     ///
@@ -65,10 +58,8 @@ public class Accessor<T>
     /// Initializes a new instance of the Accessor class.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public Accessor() : this(default(T)) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Accessor
     ///
@@ -79,10 +70,8 @@ public class Accessor<T>
     ///
     /// <param name="value">Initial value.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public Accessor(T value) : this(value, EqualityComparer<T>.Default) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Accessor
     ///
@@ -94,7 +83,6 @@ public class Accessor<T>
     /// <param name="value">Initial value.</param>
     /// <param name="comparer">Object to compare two values.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public Accessor(T value, IEqualityComparer<T> comparer)
     {
         _comparer = comparer;
@@ -104,7 +92,6 @@ public class Accessor<T>
         _setter = e  => field = e;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Accessor
     ///
@@ -119,11 +106,9 @@ public class Accessor<T>
     /// Throws InvalidOperationException when the Set method is invoked.
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     public Accessor(Getter<T> getter) :
         this(getter, _ => throw new InvalidOperationException(nameof(Set))) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Accessor
     ///
@@ -135,11 +120,9 @@ public class Accessor<T>
     /// <param name="getter">Function to get a value.</param>
     /// <param name="setter">Function to set a value.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public Accessor(Getter<T> getter, Setter<T> setter) :
         this(getter, setter, EqualityComparer<T>.Default) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Accessor
     ///
@@ -152,7 +135,6 @@ public class Accessor<T>
     /// <param name="setter">Function to set a value.</param>
     /// <param name="comparer">Object to compare two values.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public Accessor(Getter<T> getter, Setter<T> setter, IEqualityComparer<T> comparer)
     {
         _comparer = comparer;
@@ -164,7 +146,6 @@ public class Accessor<T>
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Get
     ///
@@ -174,10 +155,8 @@ public class Accessor<T>
     ///
     /// <returns>Result of the provided Getter(T) delegation.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public T Get() => _getter();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Get
     ///
@@ -192,7 +171,6 @@ public class Accessor<T>
     /// delegation.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public bool Set(T value)
     {
         if (_comparer.Equals(Get(), value)) return false;

@@ -21,7 +21,6 @@ using System.Collections.Generic;
 using System.IO;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// FormatFactory
 ///
@@ -30,12 +29,10 @@ namespace Cube.FileSystem.SevenZip;
 /// arguments.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public static class FormatFactory
 {
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// From
     ///
@@ -47,10 +44,8 @@ public static class FormatFactory
     ///
     /// <returns>Archive format.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static Format From(Stream src)
     {
-        // null を NullReferenceException ではなく引数エラーとして通知する。
         ArgumentNullException.ThrowIfNull(src);
         var origin = src.Position;
 
@@ -66,7 +61,6 @@ public static class FormatFactory
                 if (span.StartsWith(sig)) return fmt;
             }
 
-            // 特殊シグネチャ（先頭以外のオフセット位置にある）
             if (Match(src, 0x101, "ustar"u8)) return Format.Tar;
             if (Match(src, 0x002, "-lh"u8)) return Format.Lzh;
 
@@ -75,7 +69,6 @@ public static class FormatFactory
         finally { _ = src.Seek(origin, SeekOrigin.Begin); }
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// From
     ///
@@ -87,7 +80,6 @@ public static class FormatFactory
     ///
     /// <returns>Archive format.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static Format From(string src)
     {
         if (Io.Exists(src))
@@ -99,7 +91,6 @@ public static class FormatFactory
         return FromExtension(Io.GetExtension(src));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// FromExtension
     ///
@@ -111,7 +102,6 @@ public static class FormatFactory
     ///
     /// <returns>Archive format.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static Format FromExtension(string src) =>
         s_extension.Value.TryGetValue(src.ToLowerInvariant(), out var dest) ?
         dest :
@@ -121,7 +111,6 @@ public static class FormatFactory
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Match
     ///
@@ -130,7 +119,6 @@ public static class FormatFactory
     /// 一致するかどうかを返します。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static bool Match(Stream stream, int offset, ReadOnlySpan<byte> expected)
     {
         Span<byte> bytes = stackalloc byte[expected.Length];
@@ -139,7 +127,6 @@ public static class FormatFactory
         return bytes.SequenceEqual(expected);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ReadAtMost
     ///
@@ -147,7 +134,6 @@ public static class FormatFactory
     /// EOF に達するか、指定バッファが満たされるまでストリームを読み取ります。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static int ReadAtMost(Stream stream, Span<byte> buffer)
     {
         var count = 0;
@@ -160,7 +146,6 @@ public static class FormatFactory
         return count;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CreateExtensionMap
     ///
@@ -168,7 +153,6 @@ public static class FormatFactory
     /// ファイル拡張子とアーカイブ形式の対応辞書を生成します。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static Dictionary<string, Format> CreateExtensionMap()
     {
         var dest = new Dictionary<string, Format>
@@ -196,7 +180,6 @@ public static class FormatFactory
         return dest;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CreateSignatureMap
     ///
@@ -204,7 +187,6 @@ public static class FormatFactory
     /// バイトシグネチャとアーカイブ形式の対応配列を生成します。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static (byte[] Signature, Format Format)[] CreateSignatureMap() =>
     [
         ([0x50, 0x4B, 0x03, 0x04],                         Format.Zip),

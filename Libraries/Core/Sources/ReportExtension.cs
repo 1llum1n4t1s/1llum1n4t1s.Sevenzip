@@ -19,7 +19,6 @@
 using System;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ReportExtension
 ///
@@ -27,10 +26,8 @@ namespace Cube.FileSystem.SevenZip;
 /// Provides extended methods of the Report class.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public static class ReportExtension
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// GetRatio
     ///
@@ -40,7 +37,6 @@ public static class ReportExtension
     /// Returns 1.0 (100%) when TotalBytes == 0 (no data to process).
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public static double GetRatio(this Report src)
     {
         if (src.TotalBytes > 0)
@@ -48,7 +44,6 @@ public static class ReportExtension
             return Math.Min(src.Bytes / (double)src.TotalBytes, 1.0);
         }
         
-        // Fallback to file count when TotalBytes is 0 (e.g., directory-only operations)
         if (src.TotalCount > 0)
         {
             return Math.Min(src.Count / (double)src.TotalCount, 1.0);

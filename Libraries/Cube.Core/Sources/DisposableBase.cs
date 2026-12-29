@@ -18,7 +18,6 @@
 using System;
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// DisposableBase
 ///
@@ -26,12 +25,10 @@ namespace Cube;
 /// Represents an implementation of the IDisposable interface.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public abstract class DisposableBase : IDisposable
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// DisposableBase
     ///
@@ -39,14 +36,12 @@ public abstract class DisposableBase : IDisposable
     /// Creates a new instance of the DisposableBase class.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected DisposableBase() => _dispose = new(Dispose);
 
     #endregion
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Disposed
     ///
@@ -54,14 +49,12 @@ public abstract class DisposableBase : IDisposable
     /// Gets the value indicating whether the object is disposed.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public bool Disposed => _dispose.Invoked;
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ~DisposableBase
     ///
@@ -69,10 +62,8 @@ public abstract class DisposableBase : IDisposable
     /// Finalizes the DisposableBase.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     ~DisposableBase() => _dispose?.Invoke(false);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Dispose
     ///
@@ -80,14 +71,12 @@ public abstract class DisposableBase : IDisposable
     /// Releases all resources used by the object.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public void Dispose()
     {
         _dispose.Invoke(true);
         GC.SuppressFinalize(this);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Dispose
     ///
@@ -101,7 +90,6 @@ public abstract class DisposableBase : IDisposable
     /// false to release only unmanaged resources.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected abstract void Dispose(bool disposing);
 
     #endregion

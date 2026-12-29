@@ -24,7 +24,6 @@ using System.Linq;
 using System.Text;
 namespace Cube.FileSystem.SevenZip.Tests;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ArchiveStreamApiTest
 ///
@@ -39,7 +38,6 @@ namespace Cube.FileSystem.SevenZip.Tests;
 /// IncludeEmptyDirectories = false の除外は ArchiveWriterExTest が検証する。
 /// </remarks>
 ///
-/* ------------------------------------------------------------------------- */
 [TestFixture]
 internal class ArchiveStreamApiTest : FileFixture
 {
@@ -82,7 +80,6 @@ internal class ArchiveStreamApiTest : FileFixture
         var src  = GetSource("Sample.zip");
         var dest = Get(nameof(Reader_ExtractSingleEntryToStream));
 
-        // path 版で全展開した結果を期待値とする
         using (var expectedReader = new ArchiveReader(src)) expectedReader.Save(dest);
 
         using var archive = new ArchiveReader(src);

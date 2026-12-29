@@ -17,7 +17,6 @@
 /* ------------------------------------------------------------------------- */
 namespace Cube.Collections;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Argument
 ///
@@ -25,7 +24,6 @@ namespace Cube.Collections;
 /// Specifies prefix kinds of optional parameters.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public enum Argument
 {

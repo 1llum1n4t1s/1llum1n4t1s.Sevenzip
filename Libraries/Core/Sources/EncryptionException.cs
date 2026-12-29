@@ -20,7 +20,6 @@ using System;
 using System.IO;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// EncryptionException
 ///
@@ -29,6 +28,5 @@ namespace Cube.FileSystem.SevenZip;
 /// unmatched error.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [Serializable]
 public class EncryptionException : IOException { }

@@ -21,7 +21,6 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// IInArchive
 ///
@@ -29,12 +28,10 @@ namespace Cube.FileSystem.SevenZip;
 /// Represents an interface for processing an existing archive.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000600600000")]
 internal partial interface IInArchive
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// Open
     ///
@@ -51,7 +48,6 @@ internal partial interface IInArchive
     /// attempt to parse the header length and use this function.
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     [PreserveSig]
     int Open(
         IInStream stream,
@@ -59,7 +55,6 @@ internal partial interface IInArchive
         IArchiveOpenCallback callback
     );
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Close
     ///
@@ -67,10 +62,8 @@ internal partial interface IInArchive
     /// Closes the archive.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     void Close();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetNumberOfItems
     ///
@@ -80,10 +73,8 @@ internal partial interface IInArchive
     ///
     /// <returns>The number of files in the archive</returns>
     ///
-    /* --------------------------------------------------------------------- */
     uint GetNumberOfItems();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetProperty
     ///
@@ -95,10 +86,8 @@ internal partial interface IInArchive
     /// <param name="pid">Property ID</param>
     /// <param name="value">Property variant value</param>
     ///
-    /* --------------------------------------------------------------------- */
     void GetProperty(uint index, ItemPropId pid, ref PropVariant value);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Extract
     ///
@@ -115,7 +104,6 @@ internal partial interface IInArchive
     ///
     /// <returns>0 if success</returns>
     ///
-    /* --------------------------------------------------------------------- */
     [PreserveSig]
     unsafe int Extract(
         uint* indexes,
@@ -124,7 +112,6 @@ internal partial interface IInArchive
         IArchiveExtractCallback callback
     );
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetArchiveProperty
     ///
@@ -135,10 +122,8 @@ internal partial interface IInArchive
     /// <param name="aid">Archive property ID</param>
     /// <param name="value">Property value</param>
     ///
-    /* --------------------------------------------------------------------- */
     void GetArchiveProperty(ArchivePropId aid, ref PropVariant value);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetNumberOfProperties
     ///
@@ -148,10 +133,8 @@ internal partial interface IInArchive
     ///
     /// <returns>The number of properties</returns>
     ///
-    /* --------------------------------------------------------------------- */
     uint GetNumberOfProperties();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetPropertyInfo
     ///
@@ -164,7 +147,6 @@ internal partial interface IInArchive
     /// <param name="pid">Property identificator</param>
     /// <param name="type">Variant type</param>
     ///
-    /* --------------------------------------------------------------------- */
     void GetPropertyInfo(
         uint index,
         [MarshalUsing(typeof(BStrStringMarshaller))] out string name,
@@ -172,7 +154,6 @@ internal partial interface IInArchive
         out ushort type
     );
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetNumberOfArchiveProperties
     ///
@@ -182,10 +163,8 @@ internal partial interface IInArchive
     ///
     /// <returns>The number of archive properties</returns>
     ///
-    /* --------------------------------------------------------------------- */
     uint GetNumberOfArchiveProperties();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetArchivePropertyInfo
     ///
@@ -198,7 +177,6 @@ internal partial interface IInArchive
     /// <param name="pid">Property identificator</param>
     /// <param name="type">Variant type</param>
     ///
-    /* --------------------------------------------------------------------- */
     void GetArchivePropertyInfo(
         uint index,
         [MarshalUsing(typeof(BStrStringMarshaller))] out string name,

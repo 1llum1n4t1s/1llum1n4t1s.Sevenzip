@@ -21,7 +21,6 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// IOutArchive
 ///
@@ -29,12 +28,10 @@ namespace Cube.FileSystem.SevenZip;
 /// Represents an interface for creating an archive.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000600A00000")]
 internal partial interface IOutArchive
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// UpdateItems
     ///
@@ -50,11 +47,9 @@ internal partial interface IOutArchive
     ///
     /// <returns>Zero if Ok</returns>
     ///
-    /* --------------------------------------------------------------------- */
     [PreserveSig]
     int UpdateItems(ISequentialOutStream stream, uint count, IArchiveUpdateCallback callback);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetFileTimeType
     ///
@@ -64,6 +59,5 @@ internal partial interface IOutArchive
     ///
     /// <param name="type">Type pointer</param>
     ///
-    /* --------------------------------------------------------------------- */
     void GetFileTimeType(IntPtr type);
 }

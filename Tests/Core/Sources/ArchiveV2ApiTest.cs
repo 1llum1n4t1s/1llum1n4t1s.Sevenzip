@@ -28,7 +28,6 @@ using System.Threading;
 using System.Threading.Tasks;
 namespace Cube.FileSystem.SevenZip.Tests;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ArchiveV2ApiTest
 ///
@@ -47,7 +46,6 @@ namespace Cube.FileSystem.SevenZip.Tests;
 /// 通ること (入口ごとに 1 つ) だけを確かめる。
 /// </remarks>
 ///
-/* ------------------------------------------------------------------------- */
 [TestFixture]
 internal class ArchiveV2ApiTest : FileFixture
 {
@@ -331,13 +329,9 @@ internal class ArchiveV2ApiTest : FileFixture
     [Test]
     public void AsyncPasswordQuery_ThrowsOnCapturedContext()
     {
-        // 旧実装は型名に Dispatcher / WindowsForms / AspNet を含むかで判定していたため、
-        // Avalonia / Blazor / Unity / 独自実装のような名前のコンテキストをすり抜けていた。
         var query = new AsyncPasswordQuery(_ => Task.FromResult("secret"));
         var message = new QueryMessage<string, string>("test");
 
-        // 実行環境の既定コンテキストに頼らず、捕捉された状態をこのテストで明示的に作る
-        // （NUnit の実行方式によっては Current が null になり、検証が成立しなくなるため）。
         var previous = SynchronizationContext.Current;
         var context  = new CapturedContext();
         SynchronizationContext.SetSynchronizationContext(context);

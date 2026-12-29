@@ -17,7 +17,6 @@
 /* ------------------------------------------------------------------------- */
 namespace Cube.Globalization;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ILocalizable
 ///
@@ -25,11 +24,9 @@ namespace Cube.Globalization;
 /// Represents localizable resources.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public interface ILocalizable
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// Reset
     ///
@@ -39,6 +36,5 @@ public interface ILocalizable
     ///
     /// <param name="src">Language value.</param>
     ///
-    /* --------------------------------------------------------------------- */
     void Reset(Language src);
 }

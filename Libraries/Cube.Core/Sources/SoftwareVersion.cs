@@ -23,7 +23,6 @@ using System.Text;
 using System.Text.RegularExpressions;
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// SoftwareVersion
 ///
@@ -31,12 +30,10 @@ namespace Cube;
 /// Represents the software version.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public partial class SoftwareVersion
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SoftwareVersion
     ///
@@ -44,10 +41,8 @@ public partial class SoftwareVersion
     /// Initializes a new instance of the SoftwareVersion class.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public SoftwareVersion() : this(new(1, 0, 0, 0), Assembly.GetCallingAssembly().GetArchitecture()) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SoftwareVersion
     ///
@@ -58,10 +53,8 @@ public partial class SoftwareVersion
     ///
     /// <param name="src">Source assembly.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public SoftwareVersion(Assembly src) : this(src.GetVersion(), src.GetArchitecture()) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SoftwareVersion
     ///
@@ -73,14 +66,12 @@ public partial class SoftwareVersion
     /// <param name="src">Version object.</param>
     /// <param name="architecture">Architecture string.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public SoftwareVersion(Version src, string architecture)
     {
         Number       = src;
         Architecture = architecture;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SoftwareVersion
     ///
@@ -93,7 +84,6 @@ public partial class SoftwareVersion
     /// String value that represents the version.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     public SoftwareVersion(string src) : this(new(1, 0, 0, 0), Assembly.GetCallingAssembly().GetArchitecture())
     {
         if (!src.HasValue()) return;
@@ -111,7 +101,6 @@ public partial class SoftwareVersion
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Number
     ///
@@ -119,10 +108,8 @@ public partial class SoftwareVersion
     /// Gets or sets the value that represents the version number.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public Version Number { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Prefix
     ///
@@ -130,10 +117,8 @@ public partial class SoftwareVersion
     /// Gets or sets the prefix of the version.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Prefix { get; set; } = string.Empty;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Suffix
     ///
@@ -141,10 +126,8 @@ public partial class SoftwareVersion
     /// Gets or sets the suffix of the version.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Suffix { get; set; } = string.Empty;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Architecture
     ///
@@ -152,14 +135,12 @@ public partial class SoftwareVersion
     /// Gets the architecture identification (32bit or 64bit).
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Architecture { get; }
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ToString
     ///
@@ -170,10 +151,8 @@ public partial class SoftwareVersion
     ///
     /// <returns>String for the version.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public override string ToString() => ToString(3, false);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ToString
     ///
@@ -188,7 +167,6 @@ public partial class SoftwareVersion
     ///
     /// <returns>String for the version.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public string ToString(int digit, bool architecture)
     {
         var ss = new StringBuilder();
@@ -205,7 +183,6 @@ public partial class SoftwareVersion
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
     ///
     /// AppendNumber
     ///
@@ -213,7 +190,6 @@ public partial class SoftwareVersion
     /// Appends the version number to the specified object.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private void AppendNumber(StringBuilder dest, int digit)
     {
         dest.Append($"{Number.Major}");
@@ -225,7 +201,6 @@ public partial class SoftwareVersion
         dest.Append($".{Number.Revision}");
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// VersionPattern
     ///
@@ -233,7 +208,6 @@ public partial class SoftwareVersion
     /// バージョン文字列解析用のコンパイル済み正規表現を返す。
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [GeneratedRegex(@"(?<prefix>.*?)(?<number>[0-9]+(\.[0-9]+){1,3})(?<suffix>.*)", RegexOptions.Singleline)]
     private static partial Regex VersionPattern();
 

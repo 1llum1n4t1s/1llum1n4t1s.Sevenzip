@@ -24,7 +24,6 @@ namespace Cube;
 
 #region DialogMessage
 
-/* ------------------------------------------------------------------------- */
 ///
 /// DialogMessage
 ///
@@ -32,13 +31,11 @@ namespace Cube;
 /// Represents the message that is sent when showing a message box.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class DialogMessage : CancelMessage<DialogStatus>
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// DialogMessage
     ///
@@ -46,7 +43,6 @@ public class DialogMessage : CancelMessage<DialogStatus>
     /// Initializes a new instance of the DialogMessage class.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public DialogMessage(string text) : base(text)
     {
         Value = DialogStatus.Ok;
@@ -57,7 +53,6 @@ public class DialogMessage : CancelMessage<DialogStatus>
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Title
     ///
@@ -65,10 +60,8 @@ public class DialogMessage : CancelMessage<DialogStatus>
     /// Gets or sets the title displayed in the dialog.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Title { get; set; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Icon
     ///
@@ -76,10 +69,8 @@ public class DialogMessage : CancelMessage<DialogStatus>
     /// Gets or sets the icon that is displayed by a message box.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public DialogIcon Icon { get; set; } = DialogIcon.Error;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Buttons
     ///
@@ -88,10 +79,8 @@ public class DialogMessage : CancelMessage<DialogStatus>
     /// message box.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public DialogButtons Buttons { get; set; } = DialogButtons.Ok;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CancelCandidates
     ///
@@ -101,14 +90,12 @@ public class DialogMessage : CancelMessage<DialogStatus>
     /// these properties, the Cancel property will be set to true.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public IEnumerable<DialogStatus> CancelCandidates { get; set; } = new[] { DialogStatus.Cancel };
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// From
     ///
@@ -119,7 +106,6 @@ public class DialogMessage : CancelMessage<DialogStatus>
     ///
     /// <param name="src">Exception object.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public static DialogMessage From(Exception src) => new($"{src.Message} ({src.GetType().Name})")
     {
         Icon    = DialogIcon.Error,
@@ -135,7 +121,6 @@ public class DialogMessage : CancelMessage<DialogStatus>
 
 #region DialogIcon
 
-/* ------------------------------------------------------------------------- */
 ///
 /// DialogIcon
 ///
@@ -143,7 +128,6 @@ public class DialogMessage : CancelMessage<DialogStatus>
 /// Specifies the icon that is displayed by a message box.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public enum DialogIcon
 {
@@ -161,7 +145,6 @@ public enum DialogIcon
 
 #region DialogButtons
 
-/* ------------------------------------------------------------------------- */
 ///
 /// DialogButtons
 ///
@@ -169,7 +152,6 @@ public enum DialogIcon
 /// Specifies the kind of buttons that are displayed by a message box.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public enum DialogButtons
 {
@@ -187,7 +169,6 @@ public enum DialogButtons
 
 #region DialogStatus
 
-/* ------------------------------------------------------------------------- */
 ///
 /// DialogStatus
 ///
@@ -195,7 +176,6 @@ public enum DialogButtons
 /// Specifies the button that is clicked by a user.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public enum DialogStatus
 {
@@ -215,7 +195,6 @@ public enum DialogStatus
 
 #region DialogStatusExtension
 
-/* ------------------------------------------------------------------------- */
 ///
 /// DialogStatusExtension
 ///
@@ -223,13 +202,11 @@ public enum DialogStatus
 /// Specifies the button that is clicked by a user.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public static class DialogStatusExtension
 {
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Any
     ///
@@ -243,7 +220,6 @@ public static class DialogStatusExtension
     ///
     /// <returns>true for match; otherwise false.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static bool Any(this DialogStatus src, DialogStatus value, params DialogStatus[] more) =>
         src == value || more.Any(e => e == src);
 

@@ -18,7 +18,6 @@
 /* ------------------------------------------------------------------------- */
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// CompressionLevel
 ///
@@ -26,7 +25,6 @@ namespace Cube.FileSystem.SevenZip;
 /// Specifies compression levels.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public enum CompressionLevel
 {
     /// <summary>None</summary>

@@ -22,7 +22,6 @@ using System.Runtime.InteropServices;
 using System.Threading;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ArchiveStreamBase
 ///
@@ -30,12 +29,10 @@ namespace Cube.FileSystem.SevenZip;
 /// Represents the base class for streams that handle archives.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 internal class ArchiveStreamBase : DisposableBase
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArchiveStreamBase
     ///
@@ -51,7 +48,6 @@ internal class ArchiveStreamBase : DisposableBase
     /// </param>
     /// <param name="errorHandler">Stream I/O 例外の通知先。</param>
     ///
-    /* --------------------------------------------------------------------- */
     protected ArchiveStreamBase(Stream src, bool dispose, Action<Exception> errorHandler = null)
     {
         BaseStream = src;
@@ -63,7 +59,6 @@ internal class ArchiveStreamBase : DisposableBase
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// BaseStream
     ///
@@ -71,14 +66,12 @@ internal class ArchiveStreamBase : DisposableBase
     /// Gets the target stream.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected Stream BaseStream { get; }
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Seek
     ///
@@ -91,7 +84,6 @@ internal class ArchiveStreamBase : DisposableBase
     /// <param name="origin">Starting position.</param>
     /// <param name="result">Position after setting.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public virtual void Seek(long offset, SeekOrigin origin, IntPtr result)
     {
         try
@@ -135,7 +127,6 @@ internal class ArchiveStreamBase : DisposableBase
         return error.HResult;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Dispose
     ///
@@ -149,7 +140,6 @@ internal class ArchiveStreamBase : DisposableBase
     /// false to release only unmanaged resources.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected override void Dispose(bool disposing)
     {
         if (disposing && _dispose) BaseStream.Dispose();
@@ -160,7 +150,6 @@ internal class ArchiveStreamBase : DisposableBase
     #region Fields
     private readonly bool _dispose = true;
     private Action<Exception> _errorHandler;
-    // 最初の 1 件を通知済みかどうか (0: 未通知, 1: 通知済み)
     private int _notified;
     #endregion
 }

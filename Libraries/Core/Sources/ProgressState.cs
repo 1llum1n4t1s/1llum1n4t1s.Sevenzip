@@ -18,7 +18,6 @@
 /* ------------------------------------------------------------------------- */
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ProgressState
 ///
@@ -26,7 +25,6 @@ namespace Cube.FileSystem.SevenZip;
 /// Specifies the progress state for compression or extraction.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public enum ProgressState
 {
     /// <summary>Prepares operation for compression or extraction.</summary>

@@ -20,7 +20,6 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 namespace Cube.Globalization;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// LocalizableText
 ///
@@ -28,13 +27,11 @@ namespace Cube.Globalization;
 /// Provides the functionality to manage the localizable text group.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public abstract class LocalizableText : ILocalizable
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// LocalizableText
     ///
@@ -51,7 +48,6 @@ public abstract class LocalizableText : ILocalizable
     /// Text group to be used if text in the specified language is not found.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected LocalizableText(Func<Language, TextGroup> factory, TextGroup fallback)
     {
         _factory = factory;
@@ -63,7 +59,6 @@ public abstract class LocalizableText : ILocalizable
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Fallback
     ///
@@ -71,10 +66,8 @@ public abstract class LocalizableText : ILocalizable
     /// Text group to be used if text in the specified language is not found.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected TextGroup Fallback { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Current
     ///
@@ -82,14 +75,12 @@ public abstract class LocalizableText : ILocalizable
     /// Text group corresponding to the currently specified language.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected TextGroup Current =>_current;
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Reset
     ///
@@ -99,10 +90,8 @@ public abstract class LocalizableText : ILocalizable
     ///
     /// <param name="src">Language value.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public void Reset(Language src) => OnReset(src);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// OnReset
     ///
@@ -110,10 +99,8 @@ public abstract class LocalizableText : ILocalizable
     /// Occurs when the Reset method is invoked.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected virtual void OnReset(Language src) => Exchange(src);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Get
     ///
@@ -121,7 +108,6 @@ public abstract class LocalizableText : ILocalizable
     /// Gets the text corresponding to the specified name.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected string Get([CallerMemberName] string name = null)
     {
         if (name is null) return null;
@@ -134,7 +120,6 @@ public abstract class LocalizableText : ILocalizable
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Exchange
     ///
@@ -142,7 +127,6 @@ public abstract class LocalizableText : ILocalizable
     /// Exchanges the new value with the specified language.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private void Exchange(Language src) => Interlocked.Exchange(ref _current, _factory(src));
 
     #endregion

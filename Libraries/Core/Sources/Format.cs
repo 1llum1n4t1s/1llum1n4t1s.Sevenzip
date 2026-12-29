@@ -18,7 +18,6 @@
 /* ------------------------------------------------------------------------- */
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Format
 ///
@@ -26,7 +25,6 @@ namespace Cube.FileSystem.SevenZip;
 /// Specifies archive formats.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public enum Format
 {
     /// <summary>Unknown</summary>

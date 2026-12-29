@@ -18,7 +18,6 @@
 /* ------------------------------------------------------------------------- */
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// EncryptionMethod
 ///
@@ -26,7 +25,6 @@ namespace Cube.FileSystem.SevenZip;
 /// Specifies encryption methods.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public enum EncryptionMethod
 {
     /// <summary>AES 128bit</summary>

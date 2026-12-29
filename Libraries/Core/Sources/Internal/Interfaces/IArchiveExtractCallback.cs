@@ -21,7 +21,6 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// IArchiveExtractCallback
 ///
@@ -29,12 +28,10 @@ namespace Cube.FileSystem.SevenZip;
 /// Represents the interface for decompressing each file in an archive.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000600200000")]
 internal partial interface IArchiveExtractCallback
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// SetTotal
     ///
@@ -47,11 +44,9 @@ internal partial interface IArchiveExtractCallback
     ///
     /// <returns>Operation result.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     [PreserveSig]
     int SetTotal(ulong bytes);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetCompleted
     ///
@@ -63,11 +58,9 @@ internal partial interface IArchiveExtractCallback
     ///
     /// <returns>Operation result.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     [PreserveSig]
     int SetCompleted(IntPtr bytes);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetStream
     ///
@@ -81,7 +74,6 @@ internal partial interface IArchiveExtractCallback
     ///
     /// <returns>ErrorCode.None for success.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     [PreserveSig]
     int GetStream(
         uint index,
@@ -89,7 +81,6 @@ internal partial interface IArchiveExtractCallback
         AskMode mode
     );
 
-    /* --------------------------------------------------------------------- */
     ///
     /// PrepareOperation
     ///
@@ -101,11 +92,9 @@ internal partial interface IArchiveExtractCallback
     ///
     /// <returns>ErrorCode.None for success.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     [PreserveSig]
     int PrepareOperation(AskMode mode);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetOperationResult
     ///
@@ -117,7 +106,6 @@ internal partial interface IArchiveExtractCallback
     ///
     /// <returns>ErrorCode.None for success.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     [PreserveSig]
     int SetOperationResult(SevenZipCode code);
 }

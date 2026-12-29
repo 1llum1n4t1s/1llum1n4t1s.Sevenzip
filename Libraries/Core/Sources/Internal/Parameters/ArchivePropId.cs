@@ -18,7 +18,6 @@
 /* ------------------------------------------------------------------------- */
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ArchivePropId
 ///
@@ -26,7 +25,6 @@ namespace Cube.FileSystem.SevenZip;
 /// Specifies the property ID in an archive.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 internal enum ArchivePropId : uint
 {
     Name = 0,

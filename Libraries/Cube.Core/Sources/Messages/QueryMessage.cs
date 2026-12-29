@@ -17,7 +17,6 @@
 /* ------------------------------------------------------------------------- */
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// QueryMessage(TSource, TValue)
 ///
@@ -25,12 +24,10 @@ namespace Cube;
 /// Represents the common message with a source, value, and cancel status.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public class QueryMessage<TSource, TValue> : CancelMessage<TValue>
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// QueryMessage
     ///
@@ -38,10 +35,8 @@ public class QueryMessage<TSource, TValue> : CancelMessage<TValue>
     /// Initializes a new instance of the QueryMessage class.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public QueryMessage(TSource src) : this(src, $"{typeof(TSource).Name} and {typeof(TValue).Name} QueryMessage") { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// QueryMessage
     ///
@@ -53,14 +48,12 @@ public class QueryMessage<TSource, TValue> : CancelMessage<TValue>
     /// <param name="src">Source information at query time.</param>
     /// <param name="text">Message text.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public QueryMessage(TSource src, string text) : base(text) => Source = src;
 
     #endregion
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Source
     ///
@@ -68,7 +61,6 @@ public class QueryMessage<TSource, TValue> : CancelMessage<TValue>
     /// Get or set the source information at query time.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public TSource Source { get; }
 
     #endregion

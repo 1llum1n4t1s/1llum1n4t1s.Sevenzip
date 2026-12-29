@@ -22,7 +22,6 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// IInStream
 ///
@@ -30,12 +29,10 @@ namespace Cube.FileSystem.SevenZip;
 /// Represents an interface for processing the input stream of an archive.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000300030000")]
 internal partial interface IInStream : ISequentialInStream
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// Seek
     ///
@@ -47,6 +44,5 @@ internal partial interface IInStream : ISequentialInStream
     /// <param name="origin">Seek origin value</param>
     /// <param name="newpos">New position pointer</param>
     ///
-    /* --------------------------------------------------------------------- */
     void Seek(long offset, SeekOrigin origin, IntPtr newpos);
 }

@@ -51,9 +51,6 @@ public class ZipArchiveEntity : ArchiveEntity
     /// <param name="index">アーカイブ内のインデックス。</param>
     internal ZipArchiveEntity(ArchiveEntitySource src, IInArchive core, int index) : base(src)
     {
-        // NOTE: base(src) が src.Dispose() を呼ぶため、以下は core から直接取得する。
-        // 以前は空 catch で全例外握り潰していたが、AccessViolation / SEH 等の
-        // 致命的例外までは catch しない。COMException / InvalidOperationException のみ許容。
         Method     = TryGetString(core, index, ItemPropId.Method);
         HostOS     = TryGetString(core, index, ItemPropId.HostOS);
         PackedSize = TryGetUInt64(core, index, ItemPropId.PackedSize);

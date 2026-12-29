@@ -5,7 +5,6 @@
 #:property RestorePackagesWithLockFile=false
 #:property GenerateDocumentationFile=false
 
-// %TEMP% の使い捨てフォルダーで圧縮 → 展開し、内容が一致するか照合する。
 using System.Security.Cryptography;
 using Cube.FileSystem.SevenZip;
 

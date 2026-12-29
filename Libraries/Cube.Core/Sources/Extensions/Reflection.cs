@@ -23,7 +23,6 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 namespace Cube.Reflection.Extensions;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Methods
 ///
@@ -31,12 +30,10 @@ namespace Cube.Reflection.Extensions;
 /// Provides extended methods of the Assembly class.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public static class Methods
 {
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetVersion
     ///
@@ -48,10 +45,8 @@ public static class Methods
     ///
     /// <returns>Version object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static Version GetVersion(this Assembly src) => src.GetName().Version;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetSoftwareVersion
     ///
@@ -63,10 +58,8 @@ public static class Methods
     ///
     /// <returns>SoftwareVersion object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static SoftwareVersion GetSoftwareVersion(this Assembly src) => new(src);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetVersionString
     ///
@@ -82,11 +75,9 @@ public static class Methods
     ///
     /// <returns>Version string.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string GetVersionString(this Assembly src, int digit, bool architecture) =>
         src.GetSoftwareVersion().ToString(digit, architecture);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetNameString
     ///
@@ -98,10 +89,8 @@ public static class Methods
     ///
     /// <returns>String value of the assembly name.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string GetNameString(this Assembly src) => GetOrEmpty(src.GetName().Name);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetLocation
     ///
@@ -113,7 +102,6 @@ public static class Methods
     ///
     /// <returns>Path of the location.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     [UnconditionalSuppressMessage("SingleFile", "IL3000:Avoid accessing Assembly file path when publishing as a single file", Justification = "Fallback to AppContext.BaseDirectory is provided for single-file scenarios.")]
     public static string GetLocation(this Assembly src)
     {
@@ -122,7 +110,6 @@ public static class Methods
         return location;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetDirectoryName
     ///
@@ -134,14 +121,12 @@ public static class Methods
     ///
     /// <returns>Filename value.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string GetFileName(this Assembly src)
     {
         var path = src.GetLocation();
         return path.HasValue() ? Io.GetFileName(path) : string.Empty;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetDirectoryName
     ///
@@ -153,14 +138,12 @@ public static class Methods
     ///
     /// <returns>Path of the located directory.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string GetDirectoryName(this Assembly src)
     {
         var path = src.GetLocation();
         return path.HasValue() ? Io.GetDirectoryName(path) : string.Empty;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetTitle
     ///
@@ -172,11 +155,9 @@ public static class Methods
     ///
     /// <returns>Title value.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string GetTitle(this Assembly src) =>
         GetOrEmpty(src.Get<AssemblyTitleAttribute>()?.Title);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetDescription
     ///
@@ -188,11 +169,9 @@ public static class Methods
     ///
     /// <returns>Description value.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string GetDescription(this Assembly src) =>
         GetOrEmpty(src.Get<AssemblyDescriptionAttribute>()?.Description);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetCompany
     ///
@@ -204,11 +183,9 @@ public static class Methods
     ///
     /// <returns>Company name.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string GetCompany(this Assembly src) =>
         GetOrEmpty(src.Get<AssemblyCompanyAttribute>()?.Company);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetProduct
     ///
@@ -220,11 +197,9 @@ public static class Methods
     ///
     /// <returns>Product name.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string GetProduct(this Assembly src) =>
         GetOrEmpty(src.Get<AssemblyProductAttribute>()?.Product);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetCopyright
     ///
@@ -236,11 +211,9 @@ public static class Methods
     ///
     /// <returns>Copyright description.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string GetCopyright(this Assembly src) =>
         GetOrEmpty(src.Get<AssemblyCopyrightAttribute>()?.Copyright);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetTrademark
     ///
@@ -252,11 +225,9 @@ public static class Methods
     ///
     /// <returns>Trademark description.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string GetTrademark(this Assembly src) =>
         GetOrEmpty(src.Get<AssemblyTrademarkAttribute>()?.Trademark);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetConfiguration
     ///
@@ -268,11 +239,9 @@ public static class Methods
     ///
     /// <returns>Configuration value.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string GetConfiguration(this Assembly src) =>
         GetOrEmpty(src.Get<AssemblyConfigurationAttribute>()?.Configuration);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetCulture
     ///
@@ -284,11 +253,9 @@ public static class Methods
     ///
     /// <returns>Culture value.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string GetCulture(this Assembly src) =>
         GetOrEmpty(src.Get<AssemblyCultureAttribute>()?.Culture);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetArchitecture
     ///
@@ -300,7 +267,6 @@ public static class Methods
     ///
     /// <returns>32bit or 64bit</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string GetArchitecture(this Assembly src) => RuntimeInformation.ProcessArchitecture switch
     {
         Architecture.X86 => "x86",
@@ -318,7 +284,6 @@ public static class Methods
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Get
     ///
@@ -326,13 +291,11 @@ public static class Methods
     /// Gets the object by using the GetCustomAttribute method.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static T Get<T>(this Assembly src) where T : class =>
         src is not null ?
         Attribute.GetCustomAttribute(src, typeof(T)) as T :
         null;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetOrEmpty
     ///
@@ -341,7 +304,6 @@ public static class Methods
     /// the method will return an empty string.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static string GetOrEmpty(string src) => src ?? string.Empty;
 
     #endregion

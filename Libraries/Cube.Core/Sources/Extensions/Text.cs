@@ -18,7 +18,6 @@
 using System;
 namespace Cube.Text.Extensions;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Methods
 ///
@@ -26,10 +25,8 @@ namespace Cube.Text.Extensions;
 /// Provides extended methods for the string class.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public static class Methods
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// HasValue
     ///
@@ -42,10 +39,8 @@ public static class Methods
     ///
     /// <returns>true for containing one or more character.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static bool HasValue(this string src) => !string.IsNullOrEmpty(src);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Quote
     ///
@@ -57,10 +52,8 @@ public static class Methods
     ///
     /// <returns>Quoted string.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string Quote(this string src) => $"\"{src}\"";
 
-    /* --------------------------------------------------------------------- */
     ///
     /// FuzzyEquals
     ///
@@ -73,11 +66,9 @@ public static class Methods
     ///
     /// <returns>true for equal; otherwise false.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static bool FuzzyEquals(this string src, string cmp) =>
         src.Equals(cmp, StringComparison.OrdinalIgnoreCase);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// FuzzyStartsWith
     ///
@@ -91,11 +82,9 @@ public static class Methods
     ///
     /// <returns>true for match; otherwise, false.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static bool FuzzyStartsWith(this string src, string cmp) =>
         src.StartsWith(cmp, StringComparison.OrdinalIgnoreCase);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// FuzzyStartsWith
     ///
@@ -109,7 +98,6 @@ public static class Methods
     ///
     /// <returns>true for match; otherwise, false.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static bool FuzzyEndsWith(this string src, string cmp) =>
         src.EndsWith(cmp, StringComparison.OrdinalIgnoreCase);
 }

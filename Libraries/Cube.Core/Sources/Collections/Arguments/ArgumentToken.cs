@@ -17,7 +17,6 @@
 /* ------------------------------------------------------------------------- */
 namespace Cube.Collections;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ArgumentToken
 ///
@@ -26,11 +25,9 @@ namespace Cube.Collections;
 /// IArgumentPreprocessor implemented classes.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class ArgumentToken
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// ArgumentToken
     ///
@@ -41,10 +38,8 @@ public class ArgumentToken
     ///
     /// <param name="value">Value of the argument.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public ArgumentToken(string value) : this(value, string.Empty) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArgumentToken
     ///
@@ -56,14 +51,12 @@ public class ArgumentToken
     /// <param name="value">Value of the argument.</param>
     /// <param name="prefix">Prefix of the argument.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public ArgumentToken(string value, string prefix)
     {
         Value  = value;
         Prefix = prefix;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Value
     ///
@@ -71,10 +64,8 @@ public class ArgumentToken
     /// Gets the value of the token.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Value { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Prefix
     ///
@@ -82,6 +73,5 @@ public class ArgumentToken
     /// Gets the prefix value of the token.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Prefix { get; }
 }

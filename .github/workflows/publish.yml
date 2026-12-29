@@ -1,18 +1,11 @@
-# NuGet パッケージ公開ワークフロー
-#
-# main のコミットに付けた軽量タグ vx.y.z の push 時に、7-zip.org から最新の 7z.dll を取得し、
-# ビルド → パック → NuGet 公開を行う。
 name: Publish to NuGet
 
 on:
   push:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
-  # やり直し専用: gh workflow run publish.yml --ref vx.y.z（タグ以外の ref は検証で失敗する）
   workflow_dispatch:
 
-# 最小権限: checkout 用の read と、NuGet.org の Trusted Publishing で
-# 短期資格情報を取得する OIDC token 発行だけを許可する。
 permissions:
   contents: read
   id-token: write
@@ -20,10 +13,7 @@ permissions:
 jobs:
   publish:
     runs-on: windows-latest
-    # ハングしたステップでランナーを占有し続けないよう上限を設ける (dependency-validation.yml と同値)
     timeout-minutes: 45
-    # workflow_dispatch からの誤実行防止は、最初の「Verify release tag and Version」step が
-    # タグ以外の ref を無条件に拒否することで担保する。
     steps:
       - name: Checkout code
         shell: pwsh
@@ -53,9 +43,6 @@ jobs:
           }
 
       - name: Verify release tag and Version
-        # タグ vx.y.z（main の祖先 commit を指す軽量タグ）に対して、Directory.Build.props の <Version> が x.y.z と
-        # 一致しているか照合する。push / workflow_dispatch のどちらの経路でも必ず実行し、条件付き skip にしない。
-        # NuGet はバージョン番号を永久に予約するため、誤公開は不可逆。ネイティブ取得より前に置いて数秒で落とす。
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -65,11 +52,9 @@ jobs:
           if ($env:GITHUB_REF_NAME -notmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') { throw "Tag '$env:GITHUB_REF_NAME' is not a strict 'vx.y.z' tag." }
           if ($env:GITHUB_SHA -notmatch '^[0-9a-f]{40}$') { throw 'Unexpected GITHUB_SHA.' }
           $expectedVersion = $env:GITHUB_REF_NAME -replace '^v', ''
-          # 軽量タグで、いまもこの commit を指すこと
           $tagRef = gh api "repos/$($env:GITHUB_REPOSITORY)/git/ref/tags/$($env:GITHUB_REF_NAME)" --jq '.object.type + " " + .object.sha'
           if ($LASTEXITCODE) { throw 'Failed to read the tag ref.' }
           if ($tagRef -ne "commit $($env:GITHUB_SHA)") { throw "Tag is not a lightweight tag pointing at $($env:GITHUB_SHA) ($tagRef)." }
-          # 既定ブランチの祖先であること（compare API）
           $default = gh api "repos/$($env:GITHUB_REPOSITORY)" --jq .default_branch
           if ($LASTEXITCODE -or -not $default) { throw 'Failed to read the default branch.' }
           $cmp = gh api "repos/$($env:GITHUB_REPOSITORY)/compare/$($env:GITHUB_SHA)...$($default)?per_page=1" --jq '.status + " " + (.behind_by | tostring)'
@@ -82,9 +67,6 @@ jobs:
       - name: Fetch latest 7-Zip native binaries
         shell: pwsh
         run: |
-          # 7-zip.org のダウンロードページから最新バージョンを検出。
-          # 最新版は GitHub (ip7z/7zip) にホスト、旧版は 7-zip.org/a/ に置かれるため
-          # 両パターンの href を統一的にマッチさせる。
           $html = (Invoke-WebRequest -Uri 'https://www.7-zip.org/download.html' -UseBasicParsing).Content
           $pattern = 'href="([^"]*7z(\d{2})(\d{2})-x64\.exe)"'
           $allMatches = [regex]::Matches($html, $pattern)
@@ -93,9 +75,6 @@ jobs:
             exit 1
           }
 
-          # 配信元ホストの allowlist。最新版は GitHub (ip7z/7zip)、旧版は 7-zip.org に置かれる。
-          # ダウンロードページはスクレイプ対象なので、href が任意の絶対 URL を指していても
-          # 素通しせず、既知の配信元だけを許可する。
           $allowedHosts = @('www.7-zip.org', '7-zip.org', 'github.com', 'objects.githubusercontent.com')
 
           $best = $allMatches | ForEach-Object {
@@ -115,7 +94,6 @@ jobs:
           $arm64Url = $x64Url -replace '-x64\.exe$', '-arm64.exe'
           Write-Host "Latest 7-Zip: $tag"
 
-          # 配信元ホストを検証する。HTTPS 以外と allowlist 外は拒否する。
           function Assert-AllowedUrl {
             param([string]$Url)
             $u = [uri]$Url
@@ -132,7 +110,6 @@ jobs:
           Assert-AllowedUrl $x64Url
           Assert-AllowedUrl $arm64Url
 
-          # 同梱した 7z.dll を job summary に記録するためのヘッダ
           @(
             "### Bundled 7-Zip native binaries",
             "",
@@ -142,15 +119,6 @@ jobs:
             "| --- | --- | --- |"
           ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
-          # Authenticode 検証関数。
-          #
-          # 重要: 本家 7-Zip は配布バイナリに Authenticode 署名を付けていない
-          # (26.02 の GitHub リリース installer と同梱 7z.dll はいずれも NotSigned を実測確認)。
-          # したがって「未署名なら失敗」にすると全てのリリースが不可能になる。
-          # 署名が付いている版では厳密に検証し、無い版は警告のうえ続行する。
-          # 未署名版に対する改ざん対策は、この関数ではなく HTTPS + 配信元ホスト allowlist
-          # (Assert-AllowedUrl) と、同梱バイナリの SHA256 を job summary へ記録して
-          # 事後追跡できるようにすることで担保している。
           function Test-7zSignature {
             param([string]$Path)
             $sig = Get-AuthenticodeSignature -FilePath $Path
@@ -179,8 +147,6 @@ jobs:
             if (-not (Test-7zSignature $exe)) { exit 1 }
 
             $extractDir = "$env:TEMP\extract-$arch"
-            # 終了コードを検査する。展開失敗を握り潰すと後段の「7z.dll not found」に縮退して
-            # 実際の原因 (インストーラ形式変更等) に到達できない。
             $extractLog = & 7z x $exe -o"$extractDir" -y 2>&1
             if ($LASTEXITCODE -ne 0) {
               Write-Host "::error::Failed to extract $arch installer (7z exit code $LASTEXITCODE)"
@@ -196,7 +162,6 @@ jobs:
 
             if (-not (Test-7zSignature $dll.FullName)) { exit 1 }
 
-            # DLL と同じ配布物のライセンス情報をパッケージへ同梱する。
             $license = Join-Path $dll.DirectoryName 'License.txt'
             if (-not (Test-Path -LiteralPath $license)) {
               throw "License.txt not found in $arch installer"
@@ -207,8 +172,6 @@ jobs:
             $hash = (Get-FileHash "Libraries/Core/Native/$arch/7z.dll" -Algorithm SHA256).Hash
             Write-Host "$arch 7z.dll updated to $ver (SHA256: $hash)"
 
-            # 同梱物を job summary へ残す。CI ログは保持期間で消えるため、後から
-            # 「どの 7z.dll が入ったパッケージか」を切り分けられるようにする。
             "| $arch | $ver | ``$hash`` |" |
               Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           }
@@ -221,42 +184,23 @@ jobs:
           $installer = Join-Path $env:RUNNER_TEMP 'dotnet-install.ps1'
           Invoke-WebRequest 'https://raw.githubusercontent.com/actions/setup-dotnet/0f4a354dd5547a28c70b7853dbd95d5b67886e73/externals/install-dotnet.ps1' -OutFile $installer
           if ((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ne '718A265CA5AE2ACEE0FC1E8B5146E32A8D535F8D666E3F7C875D9606C3753987') { throw 'Pinned .NET installer SHA-256 mismatch.' }
-          # SDK は dependency-validation.yml と同じ版に完全固定する。-Channel 指定の浮動だと
-          # 新しい SDK の公開時に暗黙参照の Microsoft.NET.ILLink.Tasks の版が変わり、
-          # packages.lock.json と食い違って --locked-mode restore でリリースが止まる。
           & $installer -Version 11.0.101 -InstallDir $installRoot -NoPath
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "DOTNET_ROOT=$installRoot" >> $env:GITHUB_ENV
           $installRoot >> $env:GITHUB_PATH
 
       - name: Restore dependencies
-        # --locked-mode で packages.lock.json との不一致を公開前に失敗させる。
-        # これが無いと restore がロックファイルを黙って書き換えて成功し、
-        # 「lock file で依存を固定する」という前提がゲートとして機能しない。
         run: dotnet restore Cube.FileSystem.SevenZip.slnx --locked-mode
 
       - name: Build Release
         run: dotnet build Cube.FileSystem.SevenZip.slnx -c Release -p:Platform=AnyCPU --no-restore
 
-      # 取得したばかりの 7z.dll に対してテストを実行する。これが無いと、
-      # 7-Zip 側の挙動変化 (実績: 25.01 → 26.00 の SJIS 自動検出削除など) が
-      # 一度もテストされないまま NuGet へ公開され、消費者側で初めて発覚する。
-      #
-      # runner のロケールは ja-JP ではないため、UTF-8 フラグ (bit11) の立っていない
-      # 非 ASCII 名を含むアーカイブを扱うテストは ArchiveOption.CodePage を明示指定して
-      # ホストの非 Unicode プログラム用コードページに依存しないようにしてある
-      # (ArchiveReaderTest.TestCases のコメントと
-      #  Items_ExplicitCodePage_ReadsExpectedNames / Items_WrongCodePage_DoesNotReadExpectedNames
-      #  を参照)。
       - name: Test
         run: dotnet test Tests/Core/Cube.FileSystem.SevenZip.Tests.csproj -c Release -p:Platform=AnyCPU --no-build --no-restore
 
       - name: Pack
         run: dotnet pack Libraries/Core/Cube.FileSystem.SevenZip.csproj -c Release -p:Platform=AnyCPU --no-build -o Libraries/Core/bin -p:NoDefaultExcludes=true
 
-      # push は取り消せないため、公開前に nupkg の中身を検査する。
-      # AGENTS.md / DESIGN.md の契約どおり、両アーキの 7z.dll と 7-Zip のライセンスが
-      # runtime asset として同梱され、DLL が今回取得・テストしたものと同一であることを確認する。
       - name: Verify package layout
         shell: pwsh
         run: |
@@ -274,7 +218,6 @@ jobs:
             foreach ($entryName in $expected.Keys) {
               $entry = $zip.GetEntry($entryName)
               if (-not $entry) { throw "Package is missing $entryName." }
-              # 同梱物と取得元のハッシュを比較し、別アーキや古い DLL の混入を検出する。
               $sha = [System.Security.Cryptography.SHA256]::Create()
               $stream = $entry.Open()
               try { $packed = [System.BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '') }

@@ -19,7 +19,6 @@ using System;
 using System.IO;
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// StreamProxy
 ///
@@ -27,13 +26,11 @@ namespace Cube;
 /// Provides a proxy of the original Stream instance.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public sealed class StreamProxy : Stream
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// StreamProxy
     ///
@@ -44,10 +41,8 @@ public sealed class StreamProxy : Stream
     ///
     /// <param name="stream">Original stream.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public StreamProxy(Stream stream) : this(stream, false) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// StreamProxy
     ///
@@ -62,7 +57,6 @@ public sealed class StreamProxy : Stream
     /// is disposed; otherwise, false.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     public StreamProxy(Stream stream, bool leaveOpen)
     {
         _leave  = leaveOpen;
@@ -73,7 +67,6 @@ public sealed class StreamProxy : Stream
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CanRead
     ///
@@ -82,10 +75,8 @@ public sealed class StreamProxy : Stream
     /// reading.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public override bool CanRead => _source?.CanRead ?? false;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CanSeek
     ///
@@ -94,10 +85,8 @@ public sealed class StreamProxy : Stream
     /// seeking.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public override bool CanSeek => _source?.CanSeek ?? false;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CanWrite
     ///
@@ -106,10 +95,8 @@ public sealed class StreamProxy : Stream
     /// writing.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public override bool CanWrite => _source?.CanWrite ?? false;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Length
     ///
@@ -117,10 +104,8 @@ public sealed class StreamProxy : Stream
     /// Gets the length of the stream in bytes.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public override long Length => _source?.Length ?? 0;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Position
     ///
@@ -128,7 +113,6 @@ public sealed class StreamProxy : Stream
     /// Gets or sets the current position within the stream.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public override long Position
     {
         get => _source?.Position ?? 0;
@@ -139,7 +123,6 @@ public sealed class StreamProxy : Stream
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Flush
     ///
@@ -148,10 +131,8 @@ public sealed class StreamProxy : Stream
     /// data to be written to the underlying device.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public override void Flush() => _source.Flush();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Seek
     ///
@@ -159,10 +140,8 @@ public sealed class StreamProxy : Stream
     /// Sets the position within the current stream.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public override long Seek(long offset, SeekOrigin origin) => _source.Seek(offset, origin);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetLength
     ///
@@ -170,10 +149,8 @@ public sealed class StreamProxy : Stream
     /// Sets the length of the current stream.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public override void SetLength(long value) => _source.SetLength(value);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Read
     ///
@@ -182,11 +159,9 @@ public sealed class StreamProxy : Stream
     /// the position within the stream by the number of bytes read.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public override int Read(byte[] buffer, int offset, int count) =>
         _source.Read(buffer, offset, count);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Write
     ///
@@ -196,11 +171,9 @@ public sealed class StreamProxy : Stream
     /// bytes written.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public override void Write(byte[] buffer, int offset, int count) =>
         _source.Write(buffer, offset, count);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Dispose
     ///
@@ -214,7 +187,6 @@ public sealed class StreamProxy : Stream
     /// false to release only unmanaged resources.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected override void Dispose(bool disposing)
     {
         try

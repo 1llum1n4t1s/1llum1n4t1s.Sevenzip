@@ -20,7 +20,6 @@ using System.Collections;
 using System.Collections.Generic;
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// SoftwareVersionComparer
 ///
@@ -28,7 +27,6 @@ namespace Cube;
 /// Provides functionality to compare SoftwareVersion values.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class SoftwareVersionComparer :
     IComparer<SoftwareVersion>,
@@ -37,7 +35,6 @@ public class SoftwareVersionComparer :
 {
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Compare
     ///
@@ -55,7 +52,6 @@ public class SoftwareVersionComparer :
     /// otherwise, Greater than zero.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public int Compare(SoftwareVersion x, SoftwareVersion y)
     {
         if (x is null && y is null) return 0;
@@ -80,7 +76,6 @@ public class SoftwareVersionComparer :
         return CompareValue(x.Suffix, y.Suffix);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Compare
     ///
@@ -98,7 +93,6 @@ public class SoftwareVersionComparer :
     /// otherwise, Greater than zero.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public int Compare(object x, object y)
     {
         if (x == y) return 0;
@@ -110,7 +104,6 @@ public class SoftwareVersionComparer :
         throw new ArgumentException();
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Equals
     ///
@@ -125,10 +118,8 @@ public class SoftwareVersionComparer :
     /// true if the specified objects are equal; otherwise, false.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public bool Equals(SoftwareVersion x, SoftwareVersion y) => Compare(x, y) == 0;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Equals
     ///
@@ -143,7 +134,6 @@ public class SoftwareVersionComparer :
     /// true if the specified objects are equal; otherwise, false.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public new bool Equals(object x, object y)
     {
         if (x == y) return true;
@@ -153,7 +143,6 @@ public class SoftwareVersionComparer :
         return x.Equals(y);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetHashCode
     ///
@@ -168,7 +157,6 @@ public class SoftwareVersionComparer :
     ///
     /// <returns>Hash code for the specified object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public int GetHashCode(SoftwareVersion obj) => HashCode.Create(
         obj.Prefix.ToLowerInvariant().GetHashCode(),
         Zero(obj.Number.Major),
@@ -178,7 +166,6 @@ public class SoftwareVersionComparer :
         obj.Suffix.ToLowerInvariant().GetHashCode()
     );
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetHashCode
     ///
@@ -193,7 +180,6 @@ public class SoftwareVersionComparer :
     ///
     /// <returns>Hash code for the specified object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public int GetHashCode(object obj) => obj switch
     {
         SoftwareVersion v => GetHashCode(v),
@@ -205,7 +191,6 @@ public class SoftwareVersionComparer :
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Zero
     ///
@@ -213,10 +198,8 @@ public class SoftwareVersionComparer :
     /// Returns zero if the specified value is negative.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private int Zero(int src) => src > 0 ? src : 0;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CompareValue
     ///
@@ -224,7 +207,6 @@ public class SoftwareVersionComparer :
     /// Compares the specified values.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private int CompareValue(int src, int cmp)
     {
         var value = src - cmp;
@@ -232,7 +214,6 @@ public class SoftwareVersionComparer :
                value > 0 ? 1 : 0;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CompareValue
     ///
@@ -240,7 +221,6 @@ public class SoftwareVersionComparer :
     /// Compares the specified values.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private int CompareValue(string src, string cmp) =>
         string.Compare(src, cmp, StringComparison.InvariantCultureIgnoreCase);
 

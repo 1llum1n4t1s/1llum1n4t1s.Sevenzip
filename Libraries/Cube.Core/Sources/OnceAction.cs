@@ -21,7 +21,6 @@ namespace Cube;
 
 #region OnceAction
 
-/* ------------------------------------------------------------------------- */
 ///
 /// OnceAction
 ///
@@ -29,10 +28,8 @@ namespace Cube;
 /// Provides functionality to invoke the specified action once.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public sealed class OnceAction : Once<Action>
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// OnceAction
     ///
@@ -43,10 +40,8 @@ public sealed class OnceAction : Once<Action>
     ///
     /// <param name="action">Action that is invoked once.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public OnceAction(Action action) : base(action) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Invoke
     ///
@@ -54,7 +49,6 @@ public sealed class OnceAction : Once<Action>
     /// Invokes the specified action.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public void Invoke() => Invoke(e => e());
 }
 
@@ -62,7 +56,6 @@ public sealed class OnceAction : Once<Action>
 
 #region OnceAction<T>
 
-/* ------------------------------------------------------------------------- */
 ///
 /// OnceAction(T)
 ///
@@ -71,10 +64,8 @@ public sealed class OnceAction : Once<Action>
 /// specified action.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public sealed class OnceAction<T> : Once<Action<T>>
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// OnceAction
     ///
@@ -85,10 +76,8 @@ public sealed class OnceAction<T> : Once<Action<T>>
     ///
     /// <param name="action">Action that is invoked once.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public OnceAction(Action<T> action) : base(action) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Invoke
     ///
@@ -98,7 +87,6 @@ public sealed class OnceAction<T> : Once<Action<T>>
     ///
     /// <param name="obj">Arguments of the action.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public void Invoke(T obj) => Invoke(e => e(obj));
 }
 
@@ -106,7 +94,6 @@ public sealed class OnceAction<T> : Once<Action<T>>
 
 #region Once<T>
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Once(T)
 ///
@@ -114,12 +101,10 @@ public sealed class OnceAction<T> : Once<Action<T>>
 /// Represents the base class of OnceAction classes.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public abstract class Once<T> where T : class
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Once
     ///
@@ -130,7 +115,6 @@ public abstract class Once<T> where T : class
     ///
     /// <param name="value">Value to be invoked once.</param>
     ///
-    /* --------------------------------------------------------------------- */
     protected Once(T value)
     {
         _value = value ?? throw new ArgumentNullException(nameof(value));
@@ -140,7 +124,6 @@ public abstract class Once<T> where T : class
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// IgnoreTwice
     ///
@@ -150,10 +133,8 @@ public abstract class Once<T> where T : class
     /// on the second or later.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public bool IgnoreTwice { get; set; } = true;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Invoked
     ///
@@ -162,14 +143,12 @@ public abstract class Once<T> where T : class
     /// already invoked.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public bool Invoked => _value is null;
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Invoke
     ///
@@ -181,7 +160,6 @@ public abstract class Once<T> where T : class
     /// Action to be invoked only in the first call.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected void Invoke(Action<T> action)
     {
         if (!Invoked)

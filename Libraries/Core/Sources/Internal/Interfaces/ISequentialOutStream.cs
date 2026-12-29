@@ -21,7 +21,6 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ISequentialOutStream
 ///
@@ -30,12 +29,10 @@ namespace Cube.FileSystem.SevenZip;
 /// archive.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000300020000")]
 internal partial interface ISequentialOutStream
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// Write
     ///
@@ -59,7 +56,6 @@ internal partial interface ISequentialOutStream
     /// amount of data.
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     [PreserveSig]
     int Write(nint data, uint size, nint processedSize);
 }

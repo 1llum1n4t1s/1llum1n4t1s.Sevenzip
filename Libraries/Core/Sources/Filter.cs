@@ -20,7 +20,6 @@ using System;
 using System.Collections.Generic;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Filter
 ///
@@ -28,12 +27,10 @@ namespace Cube.FileSystem.SevenZip;
 /// Provides functionality to create the filter functions.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public static class Filter
 {
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// From
     ///
@@ -46,7 +43,6 @@ public static class Filter
     /// Collection of file or directory  names to be filtered.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     public static Predicate<Entity> From(IEnumerable<string> src) => new FilterCollection(src).Match;
 
     #endregion

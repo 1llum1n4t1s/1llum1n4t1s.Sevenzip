@@ -20,7 +20,6 @@ using System.Threading;
 using System.Threading.Tasks;
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// PresentableBase
 ///
@@ -29,13 +28,11 @@ namespace Cube;
 /// Presenter, ViewModel, and so on)
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public abstract class PresentableBase : ObservableBase, IBindable
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// PresentableBase
     ///
@@ -47,7 +44,6 @@ public abstract class PresentableBase : ObservableBase, IBindable
     /// <param name="aggregator">Message aggregator.</param>
     /// <param name="context">Synchronization context.</param>
     ///
-    /* --------------------------------------------------------------------- */
     protected PresentableBase(Aggregator aggregator, SynchronizationContext context)
     {
         Aggregator = aggregator;
@@ -61,7 +57,6 @@ public abstract class PresentableBase : ObservableBase, IBindable
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Aggregator
     ///
@@ -69,10 +64,8 @@ public abstract class PresentableBase : ObservableBase, IBindable
     /// Gets the message aggregator.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected Aggregator Aggregator { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Context
     ///
@@ -80,10 +73,8 @@ public abstract class PresentableBase : ObservableBase, IBindable
     /// Gets the synchronization context.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected SynchronizationContext Context { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Assets
     ///
@@ -92,14 +83,12 @@ public abstract class PresentableBase : ObservableBase, IBindable
     /// released automatically when disposing.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected DisposableContainer Assets { get; } = new();
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Subscribe
     ///
@@ -115,10 +104,8 @@ public abstract class PresentableBase : ObservableBase, IBindable
     ///
     /// <returns>Object to clear the subscription.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public IDisposable Subscribe<T>(Action<T> callback) => Aggregator.Subscribe(callback);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetDispatcher
     ///
@@ -132,10 +119,8 @@ public abstract class PresentableBase : ObservableBase, IBindable
     ///
     /// <returns>Dispatcher object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     protected Dispatcher GetDispatcher(bool synchronous) => synchronous ? _send : _post;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Dispose
     ///
@@ -149,13 +134,11 @@ public abstract class PresentableBase : ObservableBase, IBindable
     /// false to release only unmanaged resources.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected override void Dispose(bool disposing)
     {
         if (disposing) Assets.Dispose();
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// OnMessage
     ///
@@ -172,11 +155,9 @@ public abstract class PresentableBase : ObservableBase, IBindable
     /// The Method is called from the Track methods.
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     protected virtual DialogMessage OnMessage(Exception src) =>
         src is OperationCanceledException ? null : DialogMessage.From(src);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Post
     ///
@@ -186,12 +167,10 @@ public abstract class PresentableBase : ObservableBase, IBindable
     ///
     /// <param name="message">Message to be posted.</param>
     ///
-    /* --------------------------------------------------------------------- */
     protected void Post<T>(T message) => _post.Invoke(() => Aggregator.Publish(message));
 
     #region Send
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Send
     ///
@@ -201,10 +180,8 @@ public abstract class PresentableBase : ObservableBase, IBindable
     ///
     /// <param name="message">Message to be sent.</param>
     ///
-    /* --------------------------------------------------------------------- */
     protected void Send<T>(T message) => _send.Invoke(() => Aggregator.Publish(message));
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Send
     ///
@@ -225,14 +202,12 @@ public abstract class PresentableBase : ObservableBase, IBindable
     /// synchronous method.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected void Send<T>(CancelMessage<T> message, Action<T> next, bool synchronous)
     {
         RunCore(true, () => Send(message));
         if (!message?.Cancel ?? false) Run(() => next(message.Value), synchronous);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Send
     ///
@@ -253,7 +228,6 @@ public abstract class PresentableBase : ObservableBase, IBindable
     /// synchronous method.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected void Send<T>(T src, Action<T> next, bool synchronous) where T : IBindable =>
         Send(new CancelMessage<T> { Value = src }, next, synchronous);
 
@@ -261,7 +235,6 @@ public abstract class PresentableBase : ObservableBase, IBindable
 
     #region Run
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Run
     ///
@@ -279,10 +252,8 @@ public abstract class PresentableBase : ObservableBase, IBindable
     /// synchronous method.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected void Run(Action action, bool synchronous) => RunCore(synchronous, action);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Run
     ///
@@ -305,7 +276,6 @@ public abstract class PresentableBase : ObservableBase, IBindable
     /// as synchronous methods.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected void Run(Action first, Action next, bool synchronous) =>
         RunCore(synchronous, first, next);
 
@@ -313,7 +283,6 @@ public abstract class PresentableBase : ObservableBase, IBindable
 
     #region Quit
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Quit
     ///
@@ -330,7 +299,6 @@ public abstract class PresentableBase : ObservableBase, IBindable
     /// synchronous method.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected void Quit(Action action, bool synchronous) =>
         RunCore(synchronous, action, () => Send(new CloseMessage()));
 
@@ -340,7 +308,6 @@ public abstract class PresentableBase : ObservableBase, IBindable
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
     ///
     /// RunCore
     ///
@@ -352,7 +319,6 @@ public abstract class PresentableBase : ObservableBase, IBindable
     /// and then invoke the next action.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private void RunCore(bool synchronous, params Action[] actions)
     {
         void invoke()

@@ -19,7 +19,6 @@ using System;
 using System.Collections.Generic;
 namespace Cube.Collections;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// LambdaComparer(T)
 ///
@@ -28,13 +27,11 @@ namespace Cube.Collections;
 /// the instance of Comparer(T) inherited class.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class LambdaComparer<T> : Comparer<T>
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// LambdaComparer(T)
     ///
@@ -45,14 +42,12 @@ public class LambdaComparer<T> : Comparer<T>
     ///
     /// <param name="src">Function to compare.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public LambdaComparer(Func<T, T, int> src) => _comparer = src;
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Compare
     ///
@@ -70,7 +65,6 @@ public class LambdaComparer<T> : Comparer<T>
     /// otherwise, Greater than zero.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public override int Compare(T x, T y) => _comparer(x, y);
 
     #endregion

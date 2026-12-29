@@ -20,7 +20,6 @@ using System.Collections.Generic;
 using System.Linq;
 namespace Cube.Collections.Extensions;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Methods
 ///
@@ -28,12 +27,10 @@ namespace Cube.Collections.Extensions;
 /// Provides extended methods of collection classes.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public static class Methods
 {
     #region IEnumerable<T>
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Concat
     ///
@@ -47,11 +44,9 @@ public static class Methods
     ///
     /// <returns>Combined sequence.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static IEnumerable<T> Concat<T>(this IEnumerable<T> src, params T[] items) =>
         src.Concat(items.AsEnumerable());
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Join
     ///
@@ -65,11 +60,9 @@ public static class Methods
     ///
     /// <returns>Combined string.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string Join<T>(this IEnumerable<T> src, string separator, Func<T, string> formatter) =>
         src.Select(formatter).Join(separator);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Join
     ///
@@ -83,7 +76,6 @@ public static class Methods
     ///
     /// <returns>Combined string.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string Join(this IEnumerable<string> src, string separator) =>
         string.Join(separator, src);
 
@@ -91,7 +83,6 @@ public static class Methods
 
     #region IDictionary<T, U>
 
-    /* --------------------------------------------------------------------- */
     ///
     /// AddOrSet
     ///
@@ -103,11 +94,9 @@ public static class Methods
     /// <param name="key">Key element to be set.</param>
     /// <param name="value">Value element to be set.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public static void AddOrSet<TKey, TValue>(this IDictionary<TKey, TValue> src, TKey key, TValue value) =>
         src.AddOrSet(key, value, (_, y) => y);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// AddOrSet
     ///
@@ -122,7 +111,6 @@ public static class Methods
     /// Function object to select which value is set.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     public static void AddOrSet<TKey, TValue>(this IDictionary<TKey, TValue> src, TKey key, TValue value, Func<TValue, TValue, TValue> selector)
     {
         if (src.TryGetValue(key, out var current)) src[key] = selector(current, value);

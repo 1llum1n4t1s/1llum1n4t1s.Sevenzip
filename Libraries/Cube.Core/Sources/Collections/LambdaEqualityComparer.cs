@@ -19,7 +19,6 @@ using System;
 using System.Collections.Generic;
 namespace Cube.Collections;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// LambdaEqualityComparer(T)
 ///
@@ -30,12 +29,10 @@ namespace Cube.Collections;
 ///
 /// <typeparam name="T">The type of objects to compare.</typeparam>
 ///
-/* ------------------------------------------------------------------------- */
 public class LambdaEqualityComparer<T> : EqualityComparer<T>
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// LambdaEqualityComparer(T)
     ///
@@ -46,10 +43,8 @@ public class LambdaEqualityComparer<T> : EqualityComparer<T>
     ///
     /// <param name="src">Function to compare.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public LambdaEqualityComparer(Func<T, T, bool> src) : this(src, _ => 0) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// LambdaEqualityComparer(T)
     ///
@@ -61,7 +56,6 @@ public class LambdaEqualityComparer<T> : EqualityComparer<T>
     /// <param name="src">Function to compare.</param>
     /// <param name="hash">Function to convert to the hash code.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public LambdaEqualityComparer(Func<T, T, bool> src, Func<T, int> hash)
     {
         _comparer = src;
@@ -72,7 +66,6 @@ public class LambdaEqualityComparer<T> : EqualityComparer<T>
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Equals
     ///
@@ -87,10 +80,8 @@ public class LambdaEqualityComparer<T> : EqualityComparer<T>
     /// true if the specified objects are equal; otherwise, false.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public override bool Equals(T x, T y) => _comparer(x, y);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetHashCode
     ///
@@ -105,7 +96,6 @@ public class LambdaEqualityComparer<T> : EqualityComparer<T>
     ///
     /// <returns>Hash code for the specified object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public override int GetHashCode(T obj) => _hash(obj);
 
     #endregion

@@ -18,7 +18,6 @@
 using System;
 namespace Cube.Collections;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ArgumentExtension
 ///
@@ -26,11 +25,9 @@ namespace Cube.Collections;
 /// Provides extended methods of the Argument enumeration.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("Internal helper of the obsolete argument types.")]
 internal static class ArgumentExtension
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// Get
     ///
@@ -38,7 +35,6 @@ internal static class ArgumentExtension
     /// Gets the preprocessor from the specified kind.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public static IArgumentPreprocessor Get(this Argument src) => src switch
     {
         Argument.Posix   => new PosixArgumentPreprocessor(),

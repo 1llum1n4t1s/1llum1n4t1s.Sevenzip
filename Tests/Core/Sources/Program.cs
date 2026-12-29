@@ -18,7 +18,6 @@
 using System;
 namespace Cube.FileSystem.SevenZip.Tests;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Program
 ///
@@ -26,10 +25,8 @@ namespace Cube.FileSystem.SevenZip.Tests;
 /// Represents the main program.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 internal static class Program
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// Main
     ///
@@ -37,7 +34,6 @@ internal static class Program
     /// Represents the main method.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [STAThread]
     private static void Main() { }
 }

@@ -21,7 +21,6 @@ namespace Cube.Collections;
 
 #region IArgumentPreprocessor
 
-/* ------------------------------------------------------------------------- */
 ///
 /// IArgumentPreprocessor
 ///
@@ -30,11 +29,9 @@ namespace Cube.Collections;
 /// parsing.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public interface IArgumentPreprocessor
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// Invoke
     ///
@@ -46,7 +43,6 @@ public interface IArgumentPreprocessor
     ///
     /// <returns>Normalized arguments.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     IEnumerable<ArgumentToken> Invoke(IEnumerable<string> src);
 }
 
@@ -54,7 +50,6 @@ public interface IArgumentPreprocessor
 
 #region PosixArgumentPreprocessor
 
-/* ------------------------------------------------------------------------- */
 ///
 /// PosixArgumentPreprocessor
 ///
@@ -68,11 +63,9 @@ public interface IArgumentPreprocessor
 ///
 /// <seealso href="http://pubs.opengroup.org/onlinepubs/009696899/basedefs/xbd_chap12.html" />
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class PosixArgumentPreprocessor : IArgumentPreprocessor
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// Invoke
     ///
@@ -84,11 +77,9 @@ public class PosixArgumentPreprocessor : IArgumentPreprocessor
     ///
     /// <returns>Normalized arguments.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public IEnumerable<ArgumentToken> Invoke(IEnumerable<string> src) =>
         src.SelectMany(Convert);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Convert
     ///
@@ -96,7 +87,6 @@ public class PosixArgumentPreprocessor : IArgumentPreprocessor
     /// Converts the specified argument.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected virtual IEnumerable<ArgumentToken> Convert(string src) =>
         src.StartsWith("-") ?
         src.Skip(1).Select(c => new ArgumentToken(c.ToString(), "-")) :
@@ -107,7 +97,6 @@ public class PosixArgumentPreprocessor : IArgumentPreprocessor
 
 #region GnuArgumentPreprocessor
 
-/* ------------------------------------------------------------------------- */
 ///
 /// GnuArgumentPreprocessor
 ///
@@ -117,11 +106,9 @@ public class PosixArgumentPreprocessor : IArgumentPreprocessor
 ///
 /// <seealso href="https://www.gnu.org/prep/standards/html_node/Command_002dLine-Interfaces.html" />
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class GnuArgumentPreprocessor : PosixArgumentPreprocessor
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// Convert
     ///
@@ -129,7 +116,6 @@ public class GnuArgumentPreprocessor : PosixArgumentPreprocessor
     /// Converts the specified argument.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected override IEnumerable<ArgumentToken> Convert(string src) =>
         src.StartsWith("--") ?
         new[] { new ArgumentToken(src.Substring(2), "--") } :
@@ -140,7 +126,6 @@ public class GnuArgumentPreprocessor : PosixArgumentPreprocessor
 
 #region DosArgumentPreprocessor
 
-/* ------------------------------------------------------------------------- */
 ///
 /// DosArgumentPreprocessor
 ///
@@ -152,11 +137,9 @@ public class GnuArgumentPreprocessor : PosixArgumentPreprocessor
 /// Allows only '/Foo' format.
 /// </remarks>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class DosArgumentPreprocessor : IArgumentPreprocessor
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// Invoke
     ///
@@ -168,11 +151,9 @@ public class DosArgumentPreprocessor : IArgumentPreprocessor
     ///
     /// <returns>Normalized arguments.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public IEnumerable<ArgumentToken> Invoke(IEnumerable<string> src) =>
         src.Select(Convert);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Convert
     ///
@@ -180,7 +161,6 @@ public class DosArgumentPreprocessor : IArgumentPreprocessor
     /// Converts the specified argument.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected virtual ArgumentToken Convert(string src) =>
         src.StartsWith("/") ? new(src.Substring(1), "/") : new(src);
 }
@@ -189,7 +169,6 @@ public class DosArgumentPreprocessor : IArgumentPreprocessor
 
 #region WindowsArgumentPreprocessor
 
-/* ------------------------------------------------------------------------- */
 ///
 /// WindowsArgumentPreprocessor
 ///
@@ -203,11 +182,9 @@ public class DosArgumentPreprocessor : IArgumentPreprocessor
 /// named options like POSIX.
 /// </remarks>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class WindowsArgumentPreprocessor : DosArgumentPreprocessor
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// Convert
     ///
@@ -215,7 +192,6 @@ public class WindowsArgumentPreprocessor : DosArgumentPreprocessor
     /// Converts the specified argument.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected override ArgumentToken Convert(string src) =>
         src.StartsWith("--") ? new(src.Substring(2), "--") :
         src.StartsWith("-")  ? new(src.Substring(1), "-" ) :

@@ -18,7 +18,6 @@
 /* ------------------------------------------------------------------------- */
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// CompressionMethodExtension
 ///
@@ -26,12 +25,10 @@ namespace Cube.FileSystem.SevenZip;
 /// Provides extended methods of the CompressionMethod class.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public static class CompressionMethodExtension
 {
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ToFormat
     ///
@@ -44,7 +41,6 @@ public static class CompressionMethodExtension
     ///
     /// <returns>Archive format.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static Format ToFormat(this CompressionMethod src) => src switch
     {
         CompressionMethod.BZip2 => Format.BZip2,
@@ -53,7 +49,6 @@ public static class CompressionMethodExtension
         _                       => Format.Unknown,
     };
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ToExtension
     ///
@@ -66,7 +61,6 @@ public static class CompressionMethodExtension
     ///
     /// <returns>Extension.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static string ToExtension(this CompressionMethod src) => src switch
     {
         CompressionMethod.BZip2 => ".bz2",

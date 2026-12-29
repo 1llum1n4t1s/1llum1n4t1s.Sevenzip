@@ -19,7 +19,6 @@
 using System;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Report
 ///
@@ -27,12 +26,10 @@ namespace Cube.FileSystem.SevenZip;
 /// Represetns the progress information for compression or extraction.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public class Report
 {
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Cancel
     ///
@@ -41,10 +38,8 @@ public class Report
     /// by the user.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public bool Cancel { get; set; } = false;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// State
     ///
@@ -52,10 +47,8 @@ public class Report
     /// Gets or sets the current progress state.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public ProgressState State { get; set; } = ProgressState.Progress;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Target
     ///
@@ -63,10 +56,8 @@ public class Report
     /// Gets or sets the file information that is currently processing.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public Entity Target { get; set; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Exception
     ///
@@ -75,10 +66,8 @@ public class Report
     /// of State is Failed.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public Exception Exception { get; set; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Count
     ///
@@ -86,10 +75,8 @@ public class Report
     /// Gets or sets the number of processed files.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public long Count { get; set; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// TotalCount
     ///
@@ -97,10 +84,8 @@ public class Report
     /// Gets or sets the number of processing target files.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public long TotalCount { get; set; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Bytes
     ///
@@ -108,10 +93,8 @@ public class Report
     /// Gets or sets the number of processed bytes.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public long Bytes { get; set; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// TotalBytes
     ///
@@ -119,7 +102,6 @@ public class Report
     /// Gets or sets the number of processing target bytes.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public long TotalBytes { get; set; }
 
     #endregion

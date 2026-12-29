@@ -2,10 +2,6 @@
     <PropertyGroup>
         <StartupObject>Cube.FileSystem.SevenZip.Tests.Program</StartupObject>
         <OutputType>Exe</OutputType>
-        <!-- RID は Platform に追従させる。win-x64 固定だと -p:Platform=arm64 のとき
-             PlatformTarget=arm64 と衝突して NETSDK1032 でビルドできない。
-             AnyCPU は既定の x64 テスト実行を維持するため win-x64 に寄せる。
-             arm64 のテスト実行自体は arm64 ホストが必要。 -->
         <RuntimeIdentifier Condition="'$(Platform)' == 'arm64'">win-arm64</RuntimeIdentifier>
         <RuntimeIdentifier Condition="'$(Platform)' != 'arm64'">win-x64</RuntimeIdentifier>
         <SelfContained>false</SelfContained>
@@ -17,7 +13,6 @@
         <ProjectReference Include="..\Private\Cube.Private.Tests.csproj" />
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
         <PackageReference Include="NUnit3TestAdapter" Version="6.4.0" />
-        <!-- NUnit3TestAdapter が要求する依存を明示固定 (transitive だが version 解決が net10.0 以降で不安定なため明示) -->
         <PackageReference Include="Microsoft.Extensions.DependencyModel" Version="11.0.1" />
     </ItemGroup>
     <ItemGroup>

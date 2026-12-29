@@ -22,7 +22,6 @@ using System.Collections.Generic;
 using System.Linq;
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// OpenOrSaveFileMessage(TValue)
 ///
@@ -31,13 +30,11 @@ namespace Cube;
 /// or SaveFileDialog.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public abstract class OpenOrSaveFileMessage<TValue> : CancelMessage<TValue>
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// OpenOrSaveFileMessage
     ///
@@ -48,14 +45,12 @@ public abstract class OpenOrSaveFileMessage<TValue> : CancelMessage<TValue>
     ///
     /// <param name="text">Message text.</param>
     ///
-    /* --------------------------------------------------------------------- */
     protected OpenOrSaveFileMessage(string text) : base(text) { }
 
     #endregion
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CheckPathExists
     ///
@@ -65,10 +60,8 @@ public abstract class OpenOrSaveFileMessage<TValue> : CancelMessage<TValue>
     /// does not exist.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public bool CheckPathExists { get; set; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// InitialDirectory
     ///
@@ -77,10 +70,8 @@ public abstract class OpenOrSaveFileMessage<TValue> : CancelMessage<TValue>
     /// dialog.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string InitialDirectory { get; set; } = string.Empty;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Filter
     ///
@@ -89,14 +80,12 @@ public abstract class OpenOrSaveFileMessage<TValue> : CancelMessage<TValue>
     /// files are displayed from a from dialog.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public IEnumerable<FileDialogFilter> Filters { get; set; } = [new FileDialogFilter("All Files", ".*")];
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetFilterText
     ///
@@ -106,10 +95,8 @@ public abstract class OpenOrSaveFileMessage<TValue> : CancelMessage<TValue>
     ///
     /// <returns>Filter text.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public string GetFilterText() => Filters.Select(e => e.ToString()).Join("|");
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetFilterIndex
     ///
@@ -119,7 +106,6 @@ public abstract class OpenOrSaveFileMessage<TValue> : CancelMessage<TValue>
     ///
     /// <returns>Filter index.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public int GetFilterIndex()
     {
         var src = GetValue();
@@ -131,7 +117,6 @@ public abstract class OpenOrSaveFileMessage<TValue> : CancelMessage<TValue>
                       .Key;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetValue
     ///
@@ -141,7 +126,6 @@ public abstract class OpenOrSaveFileMessage<TValue> : CancelMessage<TValue>
     ///
     /// <returns>String value.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     protected abstract string GetValue();
 
     #endregion

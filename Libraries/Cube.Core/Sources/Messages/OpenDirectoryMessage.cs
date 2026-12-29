@@ -18,7 +18,6 @@
 using Cube.FileSystem;
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// OpenDirectoryMessage
 ///
@@ -26,13 +25,11 @@ namespace Cube;
 /// Represents information to show the FolderBrowserDialog.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class OpenDirectoryMessage : CancelMessage<string>
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// OpenDirectoryMessage
     ///
@@ -40,10 +37,8 @@ public class OpenDirectoryMessage : CancelMessage<string>
     /// Initializes a new instance of the OpenDirectoryMessage class.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public OpenDirectoryMessage() : this(nameof(OpenDirectoryMessage)) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// OpenDirectoryMessage
     ///
@@ -54,14 +49,12 @@ public class OpenDirectoryMessage : CancelMessage<string>
     ///
     /// <param name="text">Message text.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public OpenDirectoryMessage(string text) : base(text) => Value = string.Empty;
 
     #endregion
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// NewButton
     ///
@@ -70,14 +63,12 @@ public class OpenDirectoryMessage : CancelMessage<string>
     /// appears in the FolderBrowserDialog.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public bool NewButton { get; set; } = true;
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Set
     ///
@@ -88,7 +79,6 @@ public class OpenDirectoryMessage : CancelMessage<string>
     ///
     /// <param name="src">File or directory path information.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public void Set(Entity src) => Value =
         src is null     ? string.Empty :
         src.IsDirectory ? src.FullName :

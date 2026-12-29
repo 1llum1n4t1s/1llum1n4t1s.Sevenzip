@@ -20,7 +20,6 @@ using Cube.FileSystem.SevenZip.Kernel32;
 using Microsoft.Win32.SafeHandles;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// SafeLibraryHandle
 ///
@@ -28,10 +27,8 @@ namespace Cube.FileSystem.SevenZip;
 /// Provides the functionality to hold a DLL handle.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 internal sealed class SafeLibraryHandle : SafeHandleZeroOrMinusOneIsInvalid
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// SafeLibraryHandle
     ///
@@ -39,10 +36,8 @@ internal sealed class SafeLibraryHandle : SafeHandleZeroOrMinusOneIsInvalid
     /// Initializes a new instance of the SafeLibraryHandle class.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public SafeLibraryHandle() : base(true) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ReleaseHandle
     ///
@@ -50,6 +45,5 @@ internal sealed class SafeLibraryHandle : SafeHandleZeroOrMinusOneIsInvalid
     /// Releases the handle.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected override bool ReleaseHandle() => NativeMethods.FreeLibrary(handle);
 }

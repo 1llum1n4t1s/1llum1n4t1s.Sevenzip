@@ -19,7 +19,6 @@
 using System;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ArchiveReaderExtension
 ///
@@ -27,12 +26,10 @@ namespace Cube.FileSystem.SevenZip;
 /// Provides extended methods of the ArchiveReader class.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public static class ArchiveReaderExtension
 {
     #region Save
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Save
     ///
@@ -48,11 +45,9 @@ public static class ArchiveReaderExtension
     /// </param>
     /// <param name="item">Archived item to extract.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public static void Save(this ArchiveReader src, string dest, ArchiveEntity item) =>
         src.Save(dest, item, null);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Save
     ///
@@ -69,15 +64,11 @@ public static class ArchiveReaderExtension
     /// <param name="item">Archived item to extract.</param>
     /// <param name="progress">Progress object.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public static void Save(this ArchiveReader src,
         string dest, ArchiveEntity item, IProgress<Report> progress)
     {
         ArgumentNullException.ThrowIfNull(src);
         ArgumentNullException.ThrowIfNull(item);
-        // item が別 reader 由来で index が範囲外の場合は ArchiveReader.Save が
-        // native 呼び出し前に ArgumentOutOfRangeException で拒否する。
-        // 範囲内であれば同じ index の (別の) エントリが展開される点に注意。
         src.Save(dest, new[] { (uint)item.Index }, progress);
     }
 
@@ -85,7 +76,6 @@ public static class ArchiveReaderExtension
 
     #region Test
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Test
     ///
@@ -95,10 +85,8 @@ public static class ArchiveReaderExtension
     ///
     /// <param name="src">Source reader object.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public static void Test(this ArchiveReader src) => src.Test(null);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Test
     ///
@@ -110,7 +98,6 @@ public static class ArchiveReaderExtension
     /// <param name="src">Source reader object.</param>
     /// <param name="progress">Progress object.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public static void Test(this ArchiveReader src, IProgress<Report> progress) =>
         src.Save(null, null, progress);
 

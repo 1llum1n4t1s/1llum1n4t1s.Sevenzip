@@ -24,7 +24,6 @@ using System.Linq;
 using System.Runtime.Versioning;
 namespace Cube.FileSystem;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Startup
 ///
@@ -32,14 +31,12 @@ namespace Cube.FileSystem;
 /// Provides functionality to register and delete startup settings.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [SupportedOSPlatform("windows")]
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class Startup : ObservableBase
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Startup
     ///
@@ -50,7 +47,6 @@ public class Startup : ObservableBase
     ///
     /// <param name="name">Name to register.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public Startup(string name)
     {
         bool exists(string s)
@@ -68,7 +64,6 @@ public class Startup : ObservableBase
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Name
     ///
@@ -76,10 +71,8 @@ public class Startup : ObservableBase
     /// Gets the name registered in startup programs.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Name { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Enabled
     ///
@@ -88,14 +81,12 @@ public class Startup : ObservableBase
     /// settings is enabled.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public bool Enabled
     {
         get => Get<bool>();
         set => Set(value);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Source
     ///
@@ -104,14 +95,12 @@ public class Startup : ObservableBase
     /// startup.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Source
     {
         get => Get(() => string.Empty);
         set => Set(value);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Arguments
     ///
@@ -119,10 +108,8 @@ public class Startup : ObservableBase
     /// Gets or sets the arguments of the Source property.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public ICollection<string> Arguments { get; } = new List<string>();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Command
     ///
@@ -130,7 +117,6 @@ public class Startup : ObservableBase
     /// Gets the registered command.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Command =>
         Source.HasValue() ?
         new[] { Source }.Concat(Arguments).Join(" ", e => e.Quote()) :
@@ -140,7 +126,6 @@ public class Startup : ObservableBase
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Save
     ///
@@ -148,10 +133,8 @@ public class Startup : ObservableBase
     /// Saves settings to the registry.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public void Save() => Save(false);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Save
     ///
@@ -166,7 +149,6 @@ public class Startup : ObservableBase
     /// the registry regardless of the Enabled property.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     public void Save(bool checkExists)
     {
         bool isset()
@@ -182,7 +164,6 @@ public class Startup : ObservableBase
         else sk.DeleteValue(Name, false);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Dispose
     ///
@@ -196,14 +177,12 @@ public class Startup : ObservableBase
     /// false to release only unmanaged resources.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected override void Dispose(bool disposing) { }
 
     #endregion
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Open
     ///
@@ -211,7 +190,6 @@ public class Startup : ObservableBase
     /// Gets the RegistryKey object for startup programs.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private RegistryKey Open(bool writable) => Registry.CurrentUser.OpenSubKey(
         @"Software\Microsoft\Windows\CurrentVersion\Run", writable
     );

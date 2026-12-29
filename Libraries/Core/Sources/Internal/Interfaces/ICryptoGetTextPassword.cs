@@ -20,7 +20,6 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ICryptoGetTextPassword
 ///
@@ -29,12 +28,10 @@ namespace Cube.FileSystem.SevenZip;
 /// an archive.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000500100000")]
 internal partial interface ICryptoGetTextPassword
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// CryptoGetTextPassword
     ///
@@ -46,7 +43,6 @@ internal partial interface ICryptoGetTextPassword
     ///
     /// <returns>ErrorCode.None for success.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     [PreserveSig]
     int CryptoGetTextPassword(
         [MarshalUsing(typeof(BStrStringMarshaller))] out string password

@@ -19,7 +19,6 @@
 using System;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// CallbackExtension
 ///
@@ -27,12 +26,10 @@ namespace Cube.FileSystem.SevenZip;
 /// Provides extended methods of the CallbackBase class.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 internal static class CallbackExtension
 {
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetException
     ///
@@ -46,13 +43,11 @@ internal static class CallbackExtension
     ///
     /// <returns>Exception object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static SevenZipException GetException(this CallbackBase src, int code) =>
         src.Exceptions.Count > 0 ?
         new SevenZipException((SevenZipCode)code, src.Exceptions.Pop()) :
         new SevenZipException((SevenZipCode)code);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ThrowIfError
     ///
@@ -66,11 +61,8 @@ internal static class CallbackExtension
     /// WrongPassword コードを EncryptionException に変換するかどうか。
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     public static void ThrowIfError(this CallbackBase src, int code, bool checkPassword = false)
     {
-        // COM 実装が誤って S_OK を返しても、Stream 側で捕捉済みの I/O 例外は
-        // 成功扱いにしない。元例外を inner に保持して呼び出し元へ返す。
         if (code == (int)SevenZipCode.Success)
         {
             if (!src.HasExceptions) return;
@@ -79,13 +71,6 @@ internal static class CallbackExtension
         if (checkPassword && code == (int)SevenZipCode.WrongPassword) throw new EncryptionException();
         if (code == (int)SevenZipCode.Cancel)
         {
-            // Cancel コードは「ユーザー主導の中断」と「処理失敗による中断」の両方で返る。
-            // CallbackBase.Run は func() が例外を投げると Exceptions に積んだ上で Failed を
-            // 報告し、Make が Cancel=true を立てるため 7-Zip へ Cancel コードを返す。一方、
-            // 純粋なユーザーキャンセルでは例外は積まれない (Exceptions が空)。
-            // したがって Exceptions が非空なら失敗起因の中断であり、OperationCanceledException
-            // で包むと呼び出し側にキャンセル扱いされ本当の失敗 (ディスク満杯・I/O エラー等) が
-            // 握り潰される。失敗を保持したまま例外を投げ分ける。
             if (src.Exceptions.Count > 0) throw src.GetException(code);
             throw new OperationCanceledException();
         }

@@ -18,7 +18,6 @@
 /* ------------------------------------------------------------------------- */
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// SevenZipCode
 ///
@@ -27,7 +26,6 @@ namespace Cube.FileSystem.SevenZip;
 /// via the 7-Zip library.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public enum SevenZipCode
 {
     /// <summary>Operation success.</summary>

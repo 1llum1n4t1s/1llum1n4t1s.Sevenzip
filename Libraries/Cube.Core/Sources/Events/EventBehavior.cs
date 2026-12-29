@@ -20,7 +20,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// EventBehavior
 ///
@@ -29,13 +28,11 @@ namespace Cube;
 /// Subscribe/Dispose pattern.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class EventBehavior : DisposableBase
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// EventBehavior
     ///
@@ -50,12 +47,10 @@ public class EventBehavior : DisposableBase
     /// Action when the specified event is fired.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     [RequiresUnreferencedCode("The type of src cannot be statically discovered.")]
     public EventBehavior(object src, string name, Action action) :
         this(src, name, new EventHandler((_, _) => action())) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// EventBehavior
     ///
@@ -70,7 +65,6 @@ public class EventBehavior : DisposableBase
     /// Handler when the specified event is fired.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     [RequiresUnreferencedCode("The type of src cannot be statically discovered.")]
     public EventBehavior(object src, string name, Delegate handler)
     {
@@ -85,7 +79,6 @@ public class EventBehavior : DisposableBase
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Dispose
     ///
@@ -99,7 +92,6 @@ public class EventBehavior : DisposableBase
     /// false to release only unmanaged resources.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected override void Dispose(bool disposing)
     {
         if (disposing) _event.RemoveEventHandler(_source, _handler);

@@ -19,7 +19,6 @@ using System;
 using System.ComponentModel;
 namespace Cube.Observable.Extensions;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Methods
 ///
@@ -28,10 +27,8 @@ namespace Cube.Observable.Extensions;
 /// IObservePropertyChanged, and their related classes.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public static class Methods
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// Subscribe
     ///
@@ -49,7 +46,6 @@ public static class Methods
     /// handler.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static IDisposable Subscribe(this INotifyPropertyChanged src, ObservableHandler handler)
     {
         void f(object s, PropertyChangedEventArgs e) => handler(e.PropertyName);
@@ -57,7 +53,6 @@ public static class Methods
         return Disposable.Create(() => src.PropertyChanged -= f);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Subscribe
     ///
@@ -81,7 +76,6 @@ public static class Methods
     /// handler.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static IDisposable Subscribe(this INotifyPropertyChanged src,
         ObservableHandlerDictionary map, ObservableHandler others)
     {
@@ -94,7 +88,6 @@ public static class Methods
         return Disposable.Create(() => src.PropertyChanged -= f);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Forward
     ///
@@ -111,11 +104,9 @@ public static class Methods
     /// handler.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static IDisposable Forward(this INotifyPropertyChanged src, ObservableBase dest) =>
         src.Subscribe(dest.Refresh);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Hook
     ///
@@ -129,7 +120,6 @@ public static class Methods
     ///
     /// <returns>Source observer.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static T Hook<T>(this T src, INotifyPropertyChanged obj, params string[] names)
         where T : IObservePropertyChanged
     {

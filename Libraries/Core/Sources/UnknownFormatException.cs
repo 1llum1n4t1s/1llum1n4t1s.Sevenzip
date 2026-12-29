@@ -19,7 +19,6 @@
 using System;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// UnknownFormatException
 ///
@@ -28,6 +27,5 @@ namespace Cube.FileSystem.SevenZip;
 /// module.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [Serializable]
 public class UnknownFormatException : NotSupportedException { }

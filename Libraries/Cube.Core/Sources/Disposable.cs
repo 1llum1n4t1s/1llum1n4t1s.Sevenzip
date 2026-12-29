@@ -18,7 +18,6 @@
 using System;
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Disposable
 ///
@@ -26,12 +25,10 @@ namespace Cube;
 /// Provides functionality to create a IDisposable object.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public static class Disposable
 {
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Create
     ///
@@ -43,7 +40,6 @@ public static class Disposable
     ///
     /// <returns>IDisposable object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static IDisposable Create(Action dispose)
     {
         ArgumentNullException.ThrowIfNull(dispose);
@@ -54,7 +50,6 @@ public static class Disposable
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
     ///
     /// DisposableCore
     ///
@@ -63,7 +58,6 @@ public static class Disposable
     /// as an IDisposable manner.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private class DisposableCore : IDisposable
     {
         public DisposableCore(Action src) => _dispose = new(src);

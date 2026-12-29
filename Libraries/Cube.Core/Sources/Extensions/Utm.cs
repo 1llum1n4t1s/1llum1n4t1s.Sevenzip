@@ -17,7 +17,6 @@
 /* ------------------------------------------------------------------------- */
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Utm
 ///
@@ -28,10 +27,8 @@ namespace Cube;
 ///
 /// <seealso href="https://support.google.com/analytics/answer/1033863" />
 ///
-/* ------------------------------------------------------------------------- */
 public class Utm
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// Source
     ///
@@ -40,10 +37,8 @@ public class Utm
     /// publication, etc. that is sending traffic to your property.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Source { get; set; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Medium
     ///
@@ -51,10 +46,8 @@ public class Utm
     /// Gets or sets a value of the advertising or marketing medium.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Medium { get; set; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Campaign
     ///
@@ -63,10 +56,8 @@ public class Utm
     /// promo code, etc. for a product.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Campaign { get; set; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Term
     ///
@@ -74,10 +65,8 @@ public class Utm
     /// Gets or sets a value to identify paid search keywords.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Term { get; set; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Content
     ///
@@ -86,6 +75,5 @@ public class Utm
     /// content, or links within the same ad.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Content { get; set; }
 }

@@ -18,7 +18,6 @@
 using System;
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// TwiceException
 ///
@@ -26,11 +25,9 @@ namespace Cube;
 /// Represents the exception of executing twice.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [Serializable]
 public class TwiceException : InvalidOperationException
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// TwiceException
     ///
@@ -38,6 +35,5 @@ public class TwiceException : InvalidOperationException
     /// Initializes a new instance of the TwiceException class.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public TwiceException() : base("Invoke twice") { }
 }

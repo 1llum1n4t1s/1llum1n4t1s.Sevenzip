@@ -17,7 +17,6 @@
 /* ------------------------------------------------------------------------- */
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// MessageBase
 ///
@@ -25,12 +24,10 @@ namespace Cube;
 /// Represents the base class of messages.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public abstract class MessageBase
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// MessageBase
     ///
@@ -41,14 +38,12 @@ public abstract class MessageBase
     ///
     /// <param name="text">Message text.</param>
     ///
-    /* --------------------------------------------------------------------- */
     protected MessageBase(string text) => Text = text;
 
     #endregion
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Text
     ///
@@ -56,14 +51,12 @@ public abstract class MessageBase
     /// Gets the text for the message.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Text { get; }
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ToString
     ///
@@ -75,7 +68,6 @@ public abstract class MessageBase
     /// A string that represents the current object.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public override string ToString() => Text;
 
     #endregion

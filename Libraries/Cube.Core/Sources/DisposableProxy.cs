@@ -18,7 +18,6 @@
 using System;
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// DisposableProxy
 ///
@@ -27,13 +26,11 @@ namespace Cube;
 /// when disposing.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public abstract class DisposableProxy : DisposableBase
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// DisposableProxy
     ///
@@ -46,10 +43,8 @@ public abstract class DisposableProxy : DisposableBase
     /// Function to create an IDisposable object.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected DisposableProxy(Func<IDisposable> func) : this(func()) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// DisposableProxy
     ///
@@ -60,7 +55,6 @@ public abstract class DisposableProxy : DisposableBase
     ///
     /// <param name="disposable">IDisposable object.</param>
     ///
-    /* --------------------------------------------------------------------- */
     protected DisposableProxy(IDisposable disposable) =>
         _disposable = disposable ?? throw new ArgumentNullException();
 
@@ -68,7 +62,6 @@ public abstract class DisposableProxy : DisposableBase
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Dispose
     ///
@@ -82,7 +75,6 @@ public abstract class DisposableProxy : DisposableBase
     /// false to release only unmanaged resources.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected override void Dispose(bool disposing)
     {
         if (disposing) _disposable.Dispose();

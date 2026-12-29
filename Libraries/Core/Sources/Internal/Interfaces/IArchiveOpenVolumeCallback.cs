@@ -20,7 +20,6 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// IArchiveOpenVolumeCallback
 ///
@@ -28,12 +27,10 @@ namespace Cube.FileSystem.SevenZip;
 /// Represents an interface for decompressing a split archive.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000600300000")]
 internal partial interface IArchiveOpenVolumeCallback
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// GetProperty
     ///
@@ -48,11 +45,9 @@ internal partial interface IArchiveOpenVolumeCallback
     ///
     /// <returns>ErrorCode.None for success.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     [PreserveSig]
     int GetProperty(ItemPropId pid, ref PropVariant value);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetStream
     ///
@@ -65,7 +60,6 @@ internal partial interface IArchiveOpenVolumeCallback
     ///
     /// <returns>ErrorCode.None for success.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     [PreserveSig]
     int GetStream([MarshalUsing(typeof(Utf16StringMarshaller))] string name, out IInStream stream);
 }

@@ -21,7 +21,6 @@ using System.Globalization;
 using System.Threading;
 namespace Cube.Globalization;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Locale
 ///
@@ -31,13 +30,11 @@ namespace Cube.Globalization;
 ///
 /// <seealso href="https://msdn.microsoft.com/ja-jp/library/cc392381.aspx" />
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public static class Locale
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Locale
     ///
@@ -45,7 +42,6 @@ public static class Locale
     /// Initializes static fields.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     static Locale()
     {
         _default  = new(Language.Auto);
@@ -57,7 +53,6 @@ public static class Locale
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetCurrentLanguage
     ///
@@ -67,10 +62,8 @@ public static class Locale
     ///
     /// <returns>Language value.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static Language GetCurrentLanguage() => _accessor.Get();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetDefaultLanguage
     ///
@@ -80,10 +73,8 @@ public static class Locale
     ///
     /// <returns>Language value.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static Language GetDefaultLanguage() => GetDefaultCultureInfo().ToLanguage();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetDefaultCultureInfo
     ///
@@ -93,10 +84,8 @@ public static class Locale
     ///
     /// <returns>CultureInfo object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static CultureInfo GetDefaultCultureInfo() => _culture;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Reset
     ///
@@ -106,7 +95,6 @@ public static class Locale
     ///
     /// <param name="value">Language value.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public static void Reset(Language value)
     {
         if (!_accessor.Set(value)) return;
@@ -114,7 +102,6 @@ public static class Locale
         foreach (var e in _receiver) e(value);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Subscribe
     ///
@@ -126,10 +113,8 @@ public static class Locale
     ///
     /// <returns>Object to remove the registered resource.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static IDisposable Subscribe(ILocalizable src) => _resource.Subscribe(src);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Subscribe
     ///
@@ -141,10 +126,8 @@ public static class Locale
     ///
     /// <returns>Object to remove the registered callback.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static IDisposable Subscribe(Action<Language> action) => _receiver.Subscribe(action);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Configure
     ///
@@ -152,10 +135,8 @@ public static class Locale
     /// Resets the setter function.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public static void Configure() => Configure(_default);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Configure
     ///
@@ -165,7 +146,6 @@ public static class Locale
     ///
     /// <param name="accessor">Accessor object.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public static void Configure(Accessor<Language> accessor) =>
         Interlocked.Exchange(ref _accessor, accessor);
 

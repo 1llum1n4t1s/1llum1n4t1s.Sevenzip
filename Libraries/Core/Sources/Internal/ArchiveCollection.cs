@@ -48,7 +48,6 @@ internal sealed class ArchiveCollection : EnumerableBase<ArchiveEntity>, IReadOn
         _path = path;
         _format = format;
         Count = count;
-        // キャッシュ配列は最初のアクセス時に遅延生成する（_cache ??= ... を使用）
     }
 
     #endregion
@@ -73,26 +72,17 @@ internal sealed class ArchiveCollection : EnumerableBase<ArchiveEntity>, IReadOn
     {
         get
         {
-            // Dispose 後のアクセスは _cache ??= が再生成 → null の _core への COM 呼び出しで
-            // NullReferenceException になり原因が分かりにくい。明示的に投げて誤用を早期検出する。
             if (_core is null) throw new ObjectDisposedException(nameof(ArchiveCollection));
 
-            // キャッシュ配列を遅延初期化する（Count 分確保）
             _cache ??= new ArchiveEntity[Count];
 
             if (_cache[index] is null)
             {
-                // COM 経由でプロパティを取得し ArchiveEntitySource 経由で ArchiveEntity を生成する。
                 var src = new ArchiveEntitySource(_core, index, _path);
-                // Format.Zip の場合は ZIP 固有プロパティを持つ派生型を生成する。
-                // ArchiveEntity のコンストラクタ (派生型は base(src) 経由) が src.Dispose() を
-                // 呼んで PropVariant バッファを解放するため、ここでは using は使わず、
-                // 生成側に所有権を委譲する。
                 _cache[index] = _format == Format.Zip
                     ? new ZipArchiveEntity(src, _core, index)
                     : new ArchiveEntity(src);
             }
-            // キャッシュ済みのインスタンスを返す
             return _cache[index];
         }
     }
@@ -107,7 +97,6 @@ internal sealed class ArchiveCollection : EnumerableBase<ArchiveEntity>, IReadOn
     /// <returns>コレクションを反復処理するために使用できる列挙子。</returns>
     public override IEnumerator<ArchiveEntity> GetEnumerator()
     {
-        // インデクサを介してキャッシュを活用しながら順に列挙する
         for (var i = 0; i < Count; ++i) yield return this[i];
     }
 
@@ -120,22 +109,16 @@ internal sealed class ArchiveCollection : EnumerableBase<ArchiveEntity>, IReadOn
     /// </param>
     protected override void Dispose(bool disposing)
     {
-        // キャッシュ配列を null にして GC がエントリを回収できるようにする
         _cache = null;
-        // COM オブジェクトへの参照を切る（ReleaseComWrapper は呼び出し元が担当）
         _core = null;
     }
 
     #endregion
 
     #region Fields
-    // 7-zip COM アーカイブオブジェクト（Dispose 後は null になる）
     private IInArchive _core;
-    // アーカイブファイルのパス（TAR 判定用）
     private readonly string _path;
-    // アーカイブフォーマット（派生型生成の分岐用）
     private readonly Format _format;
-    // ArchiveEntity のキャッシュ配列（初回アクセス時に生成）
     private ArchiveEntity[] _cache;
     #endregion
 }

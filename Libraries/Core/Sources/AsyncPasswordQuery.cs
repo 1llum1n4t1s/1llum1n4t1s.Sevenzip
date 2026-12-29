@@ -116,7 +116,6 @@ public sealed class AsyncPasswordQuery : IQuery<string>
     {
         ArgumentNullException.ThrowIfNull(message);
 
-        // 同期ブロックが危険なコンテキストからの直接呼び出しを検出してデッドロックを事前に防ぐ。
         var ctx = SynchronizationContext.Current;
         if (!AllowBlockingOnCapturedContext && IsBlockingUnsafe(ctx))
         {
@@ -130,9 +129,6 @@ public sealed class AsyncPasswordQuery : IQuery<string>
 
         try
         {
-            // Task.Run でハンドラを別スレッドに切り出して GetResult で同期化する。
-            // Task.Run(Func<Task<T>>) オーバーロードにより、ハンドラの戻り値 Task<string>
-            // は自動で unwrap されて待機される。
             var value = Task.Run(() => _handler(_cancellationToken), _cancellationToken)
                 .GetAwaiter().GetResult();
 
@@ -143,8 +139,6 @@ public sealed class AsyncPasswordQuery : IQuery<string>
             }
             else if (ContainsInvalidControlChar(value))
             {
-                // 制御文字 (NUL / LF / CR / TAB 等) はネイティブ 7z.dll 側で誤解される可能性があるため拒否。
-                // メッセージにパスワードを含めないようにする。
                 throw new ArgumentException(
                     "The password handler returned a value containing control characters.",
                     nameof(message));

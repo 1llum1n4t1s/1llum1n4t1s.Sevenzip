@@ -19,7 +19,6 @@ using System;
 using System.Globalization;
 namespace Cube.Chrono.Extensions;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Methods
 ///
@@ -27,12 +26,10 @@ namespace Cube.Chrono.Extensions;
 /// Provides extended methods of the DateTime and related classes.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public static class Methods
 {
     #region ToUnixTime
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ToUnixTime
     ///
@@ -44,7 +41,6 @@ public static class Methods
     ///
     /// <returns>Converted UNIX time.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static long ToUnixTime(this DateTime src)
     {
         var epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -55,7 +51,6 @@ public static class Methods
 
     #region ToUniversalTime
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ToUniversalTime
     ///
@@ -67,11 +62,9 @@ public static class Methods
     ///
     /// <returns>Converted object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static DateTime ToUniversalTime(this long unix) =>
         new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(unix);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ToUniversalTime
     ///
@@ -88,10 +81,8 @@ public static class Methods
     /// 2106/02/07T06:28:15+0:00 can be expressed.
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     public static DateTime ToUniversalTime(this int unix) => ToUniversalTime((uint)unix);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ToUniversalTime
     ///
@@ -105,7 +96,6 @@ public static class Methods
     ///
     /// <returns>DateTime object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static DateTime ToUniversalTime(this string src, string format)
     {
         var dest = DateTime.ParseExact(src, format,
@@ -120,7 +110,6 @@ public static class Methods
 
     #region ToLocalTime
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ToLocalTime
     ///
@@ -132,10 +121,8 @@ public static class Methods
     ///
     /// <returns>Converted object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static DateTime ToLocalTime(this long unix) => unix.ToUniversalTime().ToLocalTime();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ToLocalTime
     ///
@@ -152,10 +139,8 @@ public static class Methods
     /// 2106/02/07T06:28:15+0:00 can be expressed.
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     public static DateTime ToLocalTime(this int unix) => ToLocalTime((uint)unix);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ToLocalTime
     ///
@@ -169,7 +154,6 @@ public static class Methods
     ///
     /// <returns>DateTime object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static DateTime ToLocalTime(this string src, string format)
     {
         var dest = DateTime.ParseExact(src, format,

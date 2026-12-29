@@ -20,8 +20,6 @@ using System.Collections.Generic;
 using System.IO;
 namespace Cube.FileSystem.SevenZip.Tests;
 
-// コールバックのテストが共有する fake。7z.dll を使わずに、コールバックの境界を駆動する。
-
 /// <summary>受け取った進捗を記録する IProgress。</summary>
 internal sealed class RecordingProgress : IProgress<Report>
 {

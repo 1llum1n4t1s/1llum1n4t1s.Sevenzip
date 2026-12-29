@@ -18,7 +18,6 @@
 /* ------------------------------------------------------------------------- */
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// CodePage
 ///
@@ -26,7 +25,6 @@ namespace Cube.FileSystem.SevenZip;
 /// Specifies code pages in Windows.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public enum CodePage
 {
     /// <summary>ASCII</summary>

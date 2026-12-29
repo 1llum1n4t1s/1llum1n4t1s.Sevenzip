@@ -22,7 +22,6 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 namespace Cube.FileSystem.SevenZip.Kernel32;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Kernel32.NativeMethods
 ///
@@ -30,12 +29,10 @@ namespace Cube.FileSystem.SevenZip.Kernel32;
 /// Provides native methods defined in the kernel32.dll.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 internal static partial class NativeMethods
 {
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// LoadLibrary
     ///
@@ -43,11 +40,9 @@ internal static partial class NativeMethods
     /// https://msdn.microsoft.com/en-us/library/windows/desktop/ms684175.aspx
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [LibraryImport(LibName, EntryPoint = "LoadLibraryW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     public static partial SafeLibraryHandle LoadLibrary(string lpFileName);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetProcAddress
     ///
@@ -55,14 +50,12 @@ internal static partial class NativeMethods
     /// https://msdn.microsoft.com/en-us/library/windows/desktop/ms683212.aspx
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [LibraryImport(LibName, SetLastError = true)]
     public static partial IntPtr GetProcAddress(
         SafeLibraryHandle hModule,
         [MarshalUsing(typeof(AnsiStringMarshaller))] string procName
     );
 
-    /* --------------------------------------------------------------------- */
     ///
     /// FreeLibrary
     ///
@@ -70,12 +63,10 @@ internal static partial class NativeMethods
     /// https://msdn.microsoft.com/en-us/library/windows/desktop/ms683152.aspx
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [LibraryImport(LibName)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool FreeLibrary(IntPtr hModule);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CreateFile
     ///
@@ -84,7 +75,6 @@ internal static partial class NativeMethods
     /// reparse point.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [LibraryImport(LibName, EntryPoint = "CreateFileW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     public static partial SafeFileHandle CreateFile(
         string fileName,

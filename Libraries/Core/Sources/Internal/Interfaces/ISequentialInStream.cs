@@ -20,7 +20,6 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ISequentialInStream
 ///
@@ -28,12 +27,10 @@ namespace Cube.FileSystem.SevenZip;
 /// Represents an interface for processing the input stream of an archive.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000300010000")]
 internal partial interface ISequentialInStream
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// Read
     ///
@@ -54,7 +51,6 @@ internal partial interface ISequentialInStream
     /// You must call Read function in loop, if you need exact
     /// amount of data.
     /// </remarks>
-    /* --------------------------------------------------------------------- */
     [PreserveSig]
     int Read(nint data, uint size, nint processedSize);
 }

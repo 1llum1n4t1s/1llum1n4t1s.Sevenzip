@@ -21,7 +21,6 @@ namespace Cube;
 
 #region Dispatcher
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Dispatcher
 ///
@@ -29,10 +28,8 @@ namespace Cube;
 /// Provides functionality to invoke the provided action.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public abstract class Dispatcher
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// Vanilla
     ///
@@ -40,10 +37,8 @@ public abstract class Dispatcher
     /// Gets the dispatcher that invokes the provided action directly.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public static Dispatcher Vanilla { get; } = new VanillaDispatcher();
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Invoke
     ///
@@ -53,7 +48,6 @@ public abstract class Dispatcher
     ///
     /// <param name="action">Invoked action.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public abstract void Invoke(Action action);
 }
 
@@ -61,7 +55,6 @@ public abstract class Dispatcher
 
 #region ContextDispatcher
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ContextDispatcher
 ///
@@ -70,10 +63,8 @@ public abstract class Dispatcher
 /// SynchronizationContext object.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public class ContextDispatcher : Dispatcher
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// ContextDispatcher
     ///
@@ -91,10 +82,8 @@ public class ContextDispatcher : Dispatcher
     /// SynchronizationContext.Current is null.
     /// </exception>
     ///
-    /* --------------------------------------------------------------------- */
     public ContextDispatcher(bool synchronous) : this(SynchronizationContext.Current, synchronous) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ContextDispatcher
     ///
@@ -113,14 +102,12 @@ public class ContextDispatcher : Dispatcher
     /// Specified SynchronizationContext object is null.
     /// </exception>
     ///
-    /* --------------------------------------------------------------------- */
     public ContextDispatcher(SynchronizationContext context, bool synchronous)
     {
         Synchronous = synchronous;
         Context     = context ?? throw new ArgumentNullException(nameof(context));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Synchronous
     ///
@@ -134,10 +121,8 @@ public class ContextDispatcher : Dispatcher
     /// otherwise uses the Post method.
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     public bool Synchronous { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Context
     ///
@@ -145,10 +130,8 @@ public class ContextDispatcher : Dispatcher
     /// Gets the synchronization context.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected SynchronizationContext Context { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Invoke
     ///
@@ -158,7 +141,6 @@ public class ContextDispatcher : Dispatcher
     ///
     /// <param name="action">Invoked action.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public override void Invoke(Action action)
     {
         if (Synchronous) Context.Send(_ => action(), null);
@@ -170,7 +152,6 @@ public class ContextDispatcher : Dispatcher
 
 #region VanillaDispatcher
 
-/* ------------------------------------------------------------------------- */
 ///
 /// VanillaDispatcher
 ///
@@ -178,10 +159,8 @@ public class ContextDispatcher : Dispatcher
 /// Provides functionality to invoke the provided action directly.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 internal sealed class VanillaDispatcher : Dispatcher
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// Invoke
     ///
@@ -191,7 +170,6 @@ internal sealed class VanillaDispatcher : Dispatcher
     ///
     /// <param name="action">Invoked action.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public override void Invoke(Action action) => action();
 }
 

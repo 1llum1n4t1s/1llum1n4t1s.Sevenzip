@@ -17,7 +17,6 @@
 /* ------------------------------------------------------------------------- */
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Message(TValue)
 ///
@@ -25,12 +24,10 @@ namespace Cube;
 /// Represents the common message with a value.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public class Message<TValue> : MessageBase
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Message
     ///
@@ -38,10 +35,8 @@ public class Message<TValue> : MessageBase
     /// Initializes a new instance of the Message class.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public Message() : this($"{typeof(TValue).Name} Message") { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Message
     ///
@@ -52,14 +47,12 @@ public class Message<TValue> : MessageBase
     ///
     /// <param name="text">Message text.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public Message(string text) : base(text) { }
 
     #endregion
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Value
     ///
@@ -67,7 +60,6 @@ public class Message<TValue> : MessageBase
     /// Gets or sets the user defined value.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public TValue Value { get; set; }
 
     #endregion

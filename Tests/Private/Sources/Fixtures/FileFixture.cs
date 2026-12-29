@@ -18,7 +18,6 @@
 using Cube.FileSystem;
 namespace Cube.Tests.Fixtures;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// FileFixture
 ///
@@ -26,12 +25,10 @@ namespace Cube.Tests.Fixtures;
 /// Provides functionality to load or save files for tests.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public abstract class FileFixture : SourceFileFixture
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// FileFixture
     ///
@@ -39,7 +36,6 @@ public abstract class FileFixture : SourceFileFixture
     /// Initializes a new instance of the FileFixture class.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected FileFixture()
     {
         Name    = GetType().FullName;
@@ -53,7 +49,6 @@ public abstract class FileFixture : SourceFileFixture
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Results
     ///
@@ -61,10 +56,8 @@ public abstract class FileFixture : SourceFileFixture
     /// Gets the path of the directory that test results is saved.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected string Results { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Name
     ///
@@ -72,14 +65,12 @@ public abstract class FileFixture : SourceFileFixture
     /// Gets the class name.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     protected string Name { get; }
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Get
     ///
@@ -94,14 +85,12 @@ public abstract class FileFixture : SourceFileFixture
     ///
     /// <returns>Combined path.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     protected string Get(params string[] paths) => Io.Combine(Results, Io.Combine(paths));
 
     #endregion
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Delete
     ///
@@ -109,7 +98,6 @@ public abstract class FileFixture : SourceFileFixture
     /// Deletes all of files and directories in the specified path.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private void Delete(string directory)
     {
         foreach (var e in Io.GetFiles(directory)) { Io.Delete(e); }

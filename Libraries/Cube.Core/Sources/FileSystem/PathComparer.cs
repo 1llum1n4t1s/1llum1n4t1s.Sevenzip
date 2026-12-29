@@ -21,7 +21,6 @@ using System.Collections.Generic;
 using System.Linq;
 namespace Cube.FileSystem;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// PathComparer
 ///
@@ -29,13 +28,11 @@ namespace Cube.FileSystem;
 /// Represents a string comparison operation as a path.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class PathComparer : StringComparer
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// PathComparer
     ///
@@ -43,10 +40,8 @@ public class PathComparer : StringComparer
     /// Initializes a new instance.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public PathComparer() : this(Ordinal) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// NumericStringComparer
     ///
@@ -56,14 +51,12 @@ public class PathComparer : StringComparer
     ///
     /// <param name="src">Raw string comparer.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public PathComparer(StringComparer src) => _inner = new(src);
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Compare
     ///
@@ -81,7 +74,6 @@ public class PathComparer : StringComparer
     /// otherwise, Greater than zero.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public override int Compare(string x,string y)
     {
         if (x is null && y is null) return 0;
@@ -112,7 +104,6 @@ public class PathComparer : StringComparer
         return 0;
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Equals
     ///
@@ -127,10 +118,8 @@ public class PathComparer : StringComparer
     /// true if the specified objects are equal; otherwise, false.
     /// </returns>
     ///
-    /* --------------------------------------------------------------------- */
     public override bool Equals(string x, string y) => _inner.Equals(x, y);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetHashCode
     ///
@@ -145,14 +134,12 @@ public class PathComparer : StringComparer
     ///
     /// <returns>Hash code for the specified object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public override int GetHashCode(string obj) => _inner.GetHashCode(obj);
 
     #endregion
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Split
     ///
@@ -160,7 +147,6 @@ public class PathComparer : StringComparer
     /// Splits the specified path.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static IEnumerable<string> Split(string src) => new SafePath(src)
     {
         AllowInactivation     = false,
@@ -170,7 +156,6 @@ public class PathComparer : StringComparer
         AllowUnc              = false,
     }.Parts;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Get
     ///
@@ -178,7 +163,6 @@ public class PathComparer : StringComparer
     /// Gets the basename and extension from the specified arguments.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static void Get(List<string> src, int i, bool dir, out string basename, out string extension)
     {
         var s = src[i];

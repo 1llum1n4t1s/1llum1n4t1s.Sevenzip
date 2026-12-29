@@ -21,7 +21,6 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// IArchiveOpenCallback
 ///
@@ -29,12 +28,10 @@ namespace Cube.FileSystem.SevenZip;
 /// Represents the interface for decompressing an archive.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [GeneratedComInterface]
 [Guid("23170F69-40C1-278A-0000-000600100000")]
 internal partial interface IArchiveOpenCallback
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// SetTotal
     ///
@@ -47,11 +44,9 @@ internal partial interface IArchiveOpenCallback
     ///
     /// <returns>ErrorCode.None for success.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     [PreserveSig]
     int SetTotal(IntPtr count, IntPtr bytes);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetCompleted
     ///
@@ -64,7 +59,6 @@ internal partial interface IArchiveOpenCallback
     ///
     /// <returns>ErrorCode.None for success.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     [PreserveSig]
     int SetCompleted(IntPtr count, IntPtr bytes);
 }

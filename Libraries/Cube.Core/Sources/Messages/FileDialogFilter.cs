@@ -22,7 +22,6 @@ using System.Globalization;
 using System.Linq;
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// FileDialogFilter
 ///
@@ -31,13 +30,11 @@ namespace Cube;
 /// OpenFileDialog or SaveFileDialog.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class FileDialogFilter
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// FileDialogFilter
     ///
@@ -51,11 +48,9 @@ public class FileDialogFilter
     /// List of target extensions (e.g., ".txt").
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     public FileDialogFilter(string description, params string[] extensions) :
         this(description, true, extensions) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// FileDialogFilter
     ///
@@ -70,7 +65,6 @@ public class FileDialogFilter
     /// List of target extensions (e.g., ".txt").
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     public FileDialogFilter(string text, bool ignoreCase, params string[] extensions)
     {
         Text       = text;
@@ -82,7 +76,6 @@ public class FileDialogFilter
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Text
     ///
@@ -90,10 +83,8 @@ public class FileDialogFilter
     /// Gets a description for the filter.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Text { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Targets
     ///
@@ -101,10 +92,8 @@ public class FileDialogFilter
     /// Gets a list of target extensions.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public IEnumerable<string> Targets { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// IgnoreCase
     ///
@@ -113,14 +102,12 @@ public class FileDialogFilter
     /// extensions are ignored.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public bool IgnoreCase { get; }
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ToString
     ///
@@ -128,7 +115,6 @@ public class FileDialogFilter
     /// Converts to a string representing the filter.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public override string ToString()
     {
         var src = Targets.Select(e => $"*{e}");
@@ -143,7 +129,6 @@ public class FileDialogFilter
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Normalize
     ///
@@ -151,7 +136,6 @@ public class FileDialogFilter
     /// Normalizes the specified extensions.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private IEnumerable<string> Normalize(IEnumerable<string> src) => src.Select(e =>
     {
         if (!e.HasValue() || e.StartsWith(".")) return e;
@@ -159,7 +143,6 @@ public class FileDialogFilter
         return $".{e}";
     });
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Format
     ///
@@ -168,7 +151,6 @@ public class FileDialogFilter
     /// settings.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private string Format(string src)
     {
         if (!IgnoreCase) return src;

@@ -18,7 +18,6 @@
 using System.Collections.Generic;
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ObservableHandler
 ///
@@ -29,10 +28,8 @@ namespace Cube;
 ///
 /// <param name="name">Property name.</param>
 ///
-/* ------------------------------------------------------------------------- */
 public delegate void ObservableHandler(string name);
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ObservableHandlerDictionary
 ///
@@ -40,5 +37,4 @@ public delegate void ObservableHandler(string name);
 /// Represents the object to map PropertyChanged events to actions.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public class ObservableHandlerDictionary : Dictionary<string, ObservableHandler> { }

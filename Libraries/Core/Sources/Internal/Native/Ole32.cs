@@ -19,7 +19,6 @@
 using System.Runtime.InteropServices;
 namespace Cube.FileSystem.SevenZip.Ole32;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Ole32.NativeMethods
 ///
@@ -27,12 +26,10 @@ namespace Cube.FileSystem.SevenZip.Ole32;
 /// Provides native methods defined in the ole32.dll.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 internal static partial class NativeMethods
 {
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// PropVariantClear
     ///
@@ -40,7 +37,6 @@ internal static partial class NativeMethods
     /// https://msdn.microsoft.com/en-us/library/windows/desktop/aa380073.aspx
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     [LibraryImport(LibName)]
     public static partial int PropVariantClear(ref PropVariant pvar);
 

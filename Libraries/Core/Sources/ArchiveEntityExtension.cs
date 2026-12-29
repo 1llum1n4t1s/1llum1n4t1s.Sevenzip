@@ -19,7 +19,6 @@
 using System;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ArchiveEntityExtension
 ///
@@ -27,12 +26,10 @@ namespace Cube.FileSystem.SevenZip;
 /// Provides extended methods of the ArchiveEntity class.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public static class ArchiveEntityExtension
 {
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CreateDirectory
     ///
@@ -43,7 +40,6 @@ public static class ArchiveEntityExtension
     /// <param name="src">Information of the archived item.</param>
     /// <param name="root">Path of the root directory.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public static void CreateDirectory(this ArchiveEntity src, string root)
     {
         if (!src.IsDirectory) return;
@@ -51,7 +47,6 @@ public static class ArchiveEntityExtension
         src.SetAttributes(root);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetAttributes
     ///
@@ -63,7 +58,6 @@ public static class ArchiveEntityExtension
     /// <param name="src">Information of the archived item.</param>
     /// <param name="root">Path of the root directory.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public static void SetAttributes(this ArchiveEntity src, string root)
     {
         FileSystemHelper.ApplyExtractionAttributes(root, src.FullName, path =>
@@ -79,7 +73,6 @@ public static class ArchiveEntityExtension
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetCreationTime
     ///
@@ -87,7 +80,6 @@ public static class ArchiveEntityExtension
     /// Sets the creation time.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static void SetCreationTime(ArchiveEntity src, string path)
     {
         var time = src.CreationTime  != DateTime.MinValue ? src.CreationTime :
@@ -96,7 +88,6 @@ public static class ArchiveEntityExtension
         if (time != DateTime.MinValue) Io.SetCreationTime(path, time);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetLastWriteTime
     ///
@@ -104,7 +95,6 @@ public static class ArchiveEntityExtension
     /// Sets the last written time.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static void SetLastWriteTime(ArchiveEntity src, string path)
     {
         var time = src.LastWriteTime  != DateTime.MinValue ? src.LastWriteTime :
@@ -113,7 +103,6 @@ public static class ArchiveEntityExtension
         if (time != DateTime.MinValue) Io.SetLastWriteTime(path, time);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SetLastAccessTime
     ///
@@ -121,7 +110,6 @@ public static class ArchiveEntityExtension
     /// Sets the last accessed time.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private static void SetLastAccessTime(ArchiveEntity src, string path)
     {
         var time = src.LastAccessTime != DateTime.MinValue ? src.LastAccessTime :

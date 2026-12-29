@@ -22,7 +22,6 @@ namespace Cube;
 
 #region IAggregator
 
-/* ------------------------------------------------------------------------- */
 ///
 /// IAggregator
 ///
@@ -30,11 +29,9 @@ namespace Cube;
 /// Represents the interface of the aggregator.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public interface IAggregator
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// Subscribe
     ///
@@ -50,7 +47,6 @@ public interface IAggregator
     ///
     /// <returns>Object to clear the subscription.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public IDisposable Subscribe<T>(Action<T> callback);
 }
 
@@ -58,7 +54,6 @@ public interface IAggregator
 
 #region Aggregator
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Aggregator
 ///
@@ -66,13 +61,11 @@ public interface IAggregator
 /// Represents the type based message aggregator.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public sealed class Aggregator : IAggregator
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Aggregator
     ///
@@ -80,10 +73,8 @@ public sealed class Aggregator : IAggregator
     /// Initializes a new instance of the Aggregator class.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public Aggregator() : this(0) { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Aggregator
     ///
@@ -110,14 +101,12 @@ public sealed class Aggregator : IAggregator
     /// [30, 37] to 26.64 (37 * 0.72).
     /// </remarks>
     ///
-    /* --------------------------------------------------------------------- */
     public Aggregator(int capacity) => _subscription = new(capacity);
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Publish
     ///
@@ -127,7 +116,6 @@ public sealed class Aggregator : IAggregator
     ///
     /// <param name="message">Message to be published.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public void Publish<T>(T message)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -136,7 +124,6 @@ public sealed class Aggregator : IAggregator
         foreach (var e in dest) e(message);
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Subscribe
     ///
@@ -152,7 +139,6 @@ public sealed class Aggregator : IAggregator
     ///
     /// <returns>Object to clear the subscription.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public IDisposable Subscribe<T>(Action<T> callback) =>
         GetOrAdd(typeof(T)).Subscribe(e => callback((T)e));
 
@@ -160,7 +146,6 @@ public sealed class Aggregator : IAggregator
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Get
     ///
@@ -168,11 +153,9 @@ public sealed class Aggregator : IAggregator
     /// Gets the object of the specified key.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private Subscription<Action<object>> Get(Type key) =>
         _subscription[key] as Subscription<Action<object>>;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// GetOrAdd
     ///
@@ -180,7 +163,6 @@ public sealed class Aggregator : IAggregator
     /// Gets the object of the specified key.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private Subscription<Action<object>> GetOrAdd(Type key)
     {
         if (!_subscription.ContainsKey(key))

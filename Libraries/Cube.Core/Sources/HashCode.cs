@@ -18,7 +18,6 @@
 using System.Linq;
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// HashCode
 ///
@@ -34,11 +33,9 @@ namespace Cube;
 ///
 /// <seealso href="https://github.com/dotnet/corert" />
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public static class HashCode
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// Create
     ///
@@ -51,7 +48,6 @@ public static class HashCode
     ///
     /// <returns>Calculated hash.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static int Create(params int[] values) => values.Aggregate((hash, e) =>
     {
         var rol5 = ((uint)hash << 5) | ((uint)hash >> 27);

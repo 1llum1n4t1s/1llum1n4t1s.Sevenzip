@@ -17,7 +17,6 @@
 /* ------------------------------------------------------------------------- */
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// Query
 ///
@@ -26,12 +25,10 @@ namespace Cube;
 /// or related classes.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public static class Query
 {
     #region NewMessage
 
-    /* --------------------------------------------------------------------- */
     ///
     /// NewMessage
     ///
@@ -46,11 +43,9 @@ public static class Query
     ///
     /// <returns>QueryMessage(TValue, TValue) object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static QueryMessage<TValue, TValue> NewMessage<TValue>(TValue src) =>
         NewMessage<TValue, TValue>(src);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// NewMessage
     ///
@@ -66,11 +61,9 @@ public static class Query
     ///
     /// <returns>QueryMessage(TSource, TValue) object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static QueryMessage<TSource, TValue> NewMessage<TSource, TValue>(TSource src) =>
         NewMessage(src, default(TValue));
 
-    /* --------------------------------------------------------------------- */
     ///
     /// NewMessage
     ///
@@ -87,7 +80,6 @@ public static class Query
     ///
     /// <returns>QueryMessage(T, U) object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static QueryMessage<TSource, TValue> NewMessage<TSource, TValue>(TSource src, TValue value) =>
         new(src) { Value = value };
 

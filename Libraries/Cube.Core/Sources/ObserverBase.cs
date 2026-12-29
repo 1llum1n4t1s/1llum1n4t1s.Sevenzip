@@ -22,7 +22,6 @@ namespace Cube;
 
 #region IObservePropertyChanged
 
-/* ------------------------------------------------------------------------- */
 ///
 /// IObservePropertyChanged
 ///
@@ -31,10 +30,8 @@ namespace Cube;
 /// INotifyPropertyChanged objects.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public interface IObservePropertyChanged
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// Observe
     ///
@@ -45,7 +42,6 @@ public interface IObservePropertyChanged
     /// <param name="src">Observed object.</param>
     /// <param name="names">Target property names.</param>
     ///
-    /* --------------------------------------------------------------------- */
     void Observe(INotifyPropertyChanged src, params string[] names);
 }
 
@@ -53,7 +49,6 @@ public interface IObservePropertyChanged
 
 #region ObserverBase
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ObserverBase
 ///
@@ -61,12 +56,10 @@ public interface IObservePropertyChanged
 /// Represents a base class of the IObservePropertyChanged interface.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 public abstract class ObserverBase : DisposableBase, IObservePropertyChanged
 {
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Observe
     ///
@@ -80,7 +73,6 @@ public abstract class ObserverBase : DisposableBase, IObservePropertyChanged
     /// to all PropertyChanged events.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     public void Observe(INotifyPropertyChanged src, params string[] names)
     {
         if (src is null) return;
@@ -94,7 +86,6 @@ public abstract class ObserverBase : DisposableBase, IObservePropertyChanged
         _disposable.Add(Disposable.Create(() => src.PropertyChanged -= handler));
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Receive
     ///
@@ -111,10 +102,8 @@ public abstract class ObserverBase : DisposableBase, IObservePropertyChanged
     /// Property name associated with the PropertyChanged event.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected abstract void Receive(Type type, string name);
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Dispose
     ///
@@ -128,7 +117,6 @@ public abstract class ObserverBase : DisposableBase, IObservePropertyChanged
     /// false to release only unmanaged resources.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected override void Dispose(bool disposing)
     {
         if (disposing) _disposable.Dispose();

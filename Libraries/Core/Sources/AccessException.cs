@@ -21,7 +21,6 @@ using System;
 using System.IO;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// AccessException
 ///
@@ -29,13 +28,11 @@ namespace Cube.FileSystem.SevenZip;
 /// Represents the exception where access to the file failed.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [Serializable]
 public class AccessException : IOException
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// AccessException
     ///
@@ -45,11 +42,9 @@ public class AccessException : IOException
     ///
     /// <param name="src">Path that failed to be accessed.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public AccessException(string src) :
         base($"{src.Quote()} access failed") => FileName = src;
 
-    /* --------------------------------------------------------------------- */
     ///
     /// AccessException
     ///
@@ -60,7 +55,6 @@ public class AccessException : IOException
     /// <param name="src">Path that failed to be accessed.</param>
     /// <param name="inner">Inner exception.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public AccessException(string src, Exception inner) :
         base($"{src.Quote()} access failed", inner) => FileName = src;
 
@@ -68,7 +62,6 @@ public class AccessException : IOException
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// FileName
     ///
@@ -76,7 +69,6 @@ public class AccessException : IOException
     /// Gets the path that failed to be accessed.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string FileName { get; }
 
     #endregion

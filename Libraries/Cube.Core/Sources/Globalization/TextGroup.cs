@@ -18,7 +18,6 @@
 using System.Collections.Generic;
 namespace Cube.Globalization;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// TextGroup
 ///
@@ -26,11 +25,9 @@ namespace Cube.Globalization;
 /// Represents a set of texts belonging to a specific language.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public class TextGroup : Dictionary<string, string>
 {
-    /* --------------------------------------------------------------------- */
     ///
     /// TextGroup
     ///
@@ -38,10 +35,8 @@ public class TextGroup : Dictionary<string, string>
     /// Initializes a new instance.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public TextGroup() { }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// TextGroup
     ///
@@ -51,6 +46,5 @@ public class TextGroup : Dictionary<string, string>
     ///
     /// <param name="src">Text collection.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public TextGroup(Dictionary<string, string> src) : base(src) { }
 }

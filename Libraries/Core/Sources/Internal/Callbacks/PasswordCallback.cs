@@ -20,7 +20,6 @@ using Cube.Text.Extensions;
 using System;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// PasswordCallback
 ///
@@ -29,12 +28,10 @@ namespace Cube.FileSystem.SevenZip;
 /// archived files.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 internal abstract partial class PasswordCallback : CallbackBase, ICryptoGetTextPassword
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// PasswordCallback
     ///
@@ -46,14 +43,12 @@ internal abstract partial class PasswordCallback : CallbackBase, ICryptoGetTextP
     /// <param name="src">Source archive.</param>
     /// <param name="progress">User object to report the progress.</param>
     ///
-    /* --------------------------------------------------------------------- */
     protected PasswordCallback(string src, IProgress<Report> progress) : base(progress) => Source = src;
 
     #endregion
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Source
     ///
@@ -61,10 +56,8 @@ internal abstract partial class PasswordCallback : CallbackBase, ICryptoGetTextP
     /// Gets the path of the archive file.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public string Source { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Password
     ///
@@ -72,10 +65,8 @@ internal abstract partial class PasswordCallback : CallbackBase, ICryptoGetTextP
     /// Gets or sets the object to query the password.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public IQuery<string> Password { get; init; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// PasswordTimes
     ///
@@ -83,14 +74,12 @@ internal abstract partial class PasswordCallback : CallbackBase, ICryptoGetTextP
     /// Get the number of times the password was requested.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public int PasswordTimes { get; private set; }
 
     #endregion
 
     #region ICryptoGetTextPassword
 
-    /* --------------------------------------------------------------------- */
     ///
     /// CryptoGetTextPassword
     ///
@@ -102,7 +91,6 @@ internal abstract partial class PasswordCallback : CallbackBase, ICryptoGetTextP
     ///
     /// <returns>Operation result</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public int CryptoGetTextPassword(out string value)
     {
         PasswordTimes++;
@@ -111,12 +99,6 @@ internal abstract partial class PasswordCallback : CallbackBase, ICryptoGetTextP
 
         var e = Query.NewMessage(Source);
 
-        // 利用者実装の IQuery<string> を呼ぶため、他のユーザーコールバック (CallbackBase.Run /
-        // FireFileEvent) と同じ規約で保護する。これは CCW メソッドなので、例外を素通しすると
-        // HRESULT へ変換されてマネージ例外オブジェクトが破棄され、原因が完全に失われる。
-        // 例: AsyncPasswordQuery が UI スレッド検出時に投げる案内文付き InvalidOperationException が
-        // 「アーカイブではない」に化けてガードの目的が消える。Exceptions へ積めば呼び出し元が
-        // inner exception として内包して投げ直せる。
         try { Password.Request(e); }
         catch (Exception err) when (!IsFatalException(err))
         {

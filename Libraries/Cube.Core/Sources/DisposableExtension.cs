@@ -18,7 +18,6 @@
 using System;
 namespace Cube;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// DisposableExtension
 ///
@@ -27,13 +26,11 @@ namespace Cube;
 /// classes.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 [System.Obsolete("This type is not used by 1llum1n4t1s.Sevenzip and will be removed in a future major version.")]
 public static class DisposableExtension
 {
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Hook
     ///
@@ -46,7 +43,6 @@ public static class DisposableExtension
     ///
     /// <returns>Same as the specified object.</returns>
     ///
-    /* --------------------------------------------------------------------- */
     public static T Hook<T>(this DisposableContainer src, T obj) where T : IDisposable
     {
         src.Add(obj);

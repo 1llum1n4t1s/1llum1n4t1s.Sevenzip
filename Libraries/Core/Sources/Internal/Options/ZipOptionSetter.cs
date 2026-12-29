@@ -19,7 +19,6 @@
 using System.Collections.Generic;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ZipOptionSetter
 ///
@@ -27,12 +26,10 @@ namespace Cube.FileSystem.SevenZip;
 /// Provides the functionality to set optional settings for Zip archives.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 internal class ZipOptionSetter : CompressionOptionSetter
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ZipOptionSetter
     ///
@@ -43,14 +40,12 @@ internal class ZipOptionSetter : CompressionOptionSetter
     ///
     /// <param name="options">Archive options.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public ZipOptionSetter(CompressionOption options) : base(options) { }
 
     #endregion
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// SupportedMethods
     ///
@@ -58,7 +53,6 @@ internal class ZipOptionSetter : CompressionOptionSetter
     /// Gets the supported compression methods.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public static CompressionMethod[] SupportedMethods { get; } =
     [
         CompressionMethod.Copy,
@@ -73,7 +67,6 @@ internal class ZipOptionSetter : CompressionOptionSetter
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Invoke
     ///
@@ -83,7 +76,6 @@ internal class ZipOptionSetter : CompressionOptionSetter
     ///
     /// <param name="dest">Collection of options.</param>
     ///
-    /* --------------------------------------------------------------------- */
     protected override void Invoke(IDictionary<string, PropVariant> dest)
     {
         AddCompressionMethod(dest, "m", CompressionMethod.Deflate, SupportedMethods);
@@ -95,7 +87,6 @@ internal class ZipOptionSetter : CompressionOptionSetter
 
     #region Implementations
 
-    /* --------------------------------------------------------------------- */
     ///
     /// AddEncryptionMethod
     ///
@@ -103,7 +94,6 @@ internal class ZipOptionSetter : CompressionOptionSetter
     /// Adds the encryption method.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     private void AddEncryptionMethod(IDictionary<string, PropVariant> dest)
     {
         var em = Options.EncryptionMethod;

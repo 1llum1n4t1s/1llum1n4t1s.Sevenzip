@@ -21,7 +21,6 @@ using System;
 using System.IO;
 namespace Cube.FileSystem.SevenZip;
 
-/* ------------------------------------------------------------------------- */
 ///
 /// ArchiveEntitySource
 ///
@@ -29,12 +28,10 @@ namespace Cube.FileSystem.SevenZip;
 /// Represents an item in the archive.
 /// </summary>
 ///
-/* ------------------------------------------------------------------------- */
 internal class ArchiveEntitySource : EntitySource
 {
     #region Constructors
 
-    /* --------------------------------------------------------------------- */
     ///
     /// ArchiveEntitySource
     ///
@@ -47,7 +44,6 @@ internal class ArchiveEntitySource : EntitySource
     /// <param name="index">Target index in the archive.</param>
     /// <param name="path">Path of the archive file.</param>
     ///
-    /* --------------------------------------------------------------------- */
     public ArchiveEntitySource(IInArchive core, int index, string path) : base(core.GetPath(index, path))
     {
         Index = index;
@@ -66,7 +62,6 @@ internal class ArchiveEntitySource : EntitySource
 
     #region Properties
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Index
     ///
@@ -74,10 +69,8 @@ internal class ArchiveEntitySource : EntitySource
     /// Gets the index of the item in the archive.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public int Index { get; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Crc
     ///
@@ -85,10 +78,8 @@ internal class ArchiveEntitySource : EntitySource
     /// Gets or sets the CRC value of the item.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public uint Crc { get; protected set; }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Encrypted
     ///
@@ -96,14 +87,12 @@ internal class ArchiveEntitySource : EntitySource
     /// Gets or sets a value indicating whether the item is encrypted.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public bool Encrypted { get; protected set; }
 
     #endregion
 
     #region Methods
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Setup
     ///
@@ -111,7 +100,6 @@ internal class ArchiveEntitySource : EntitySource
     /// Sets up the archived item information.
     /// </summary>
     ///
-    /* --------------------------------------------------------------------- */
     public override void Setup()
     {
         Crc            = _core.GetUInt32(Index, ItemPropId.Crc);
@@ -135,7 +123,6 @@ internal class ArchiveEntitySource : EntitySource
 
     }
 
-    /* --------------------------------------------------------------------- */
     ///
     /// Dispose
     ///
@@ -149,7 +136,6 @@ internal class ArchiveEntitySource : EntitySource
     /// false to release only unmanaged resources.
     /// </param>
     ///
-    /* --------------------------------------------------------------------- */
     protected override void Dispose(bool disposing) => _core = null;
 
     #endregion
