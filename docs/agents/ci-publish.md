@@ -5,3 +5,4 @@
 - バージョンは `<Version>` で一元管理し、patch を +1（`/vava`）。コミットメッセージは日本語。
 - 本家 7-Zip バイナリは Authenticode 未署名（26.02 で実測）。`Test-7zSignature` は「署名があれば厳密検証、無ければ警告して続行」とし、未署名で失敗させない（リリースが全て止まる）。
 - 代わりに `Assert-AllowedUrl` で HTTPS と配信元 allowlist（`www.7-zip.org` / `7-zip.org` / `github.com` / `objects.githubusercontent.com`）を強制し、同梱 DLL の FileVersion と SHA256 を job summary に記録する。
+- `.github/workflows/dependabot-auto-merge.yml` には `pull_request_target` を追加しない。GitHub が公開リポジトリでは既定で拒否し、実行が起動に失敗するため。判定は検証 workflow の完了などで起こる。
